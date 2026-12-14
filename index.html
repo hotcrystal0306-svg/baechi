@@ -155,6 +155,9 @@ input[type=range]{display:block;width:100%;accent-color:var(--ink);margin-left:0
 .combo li{padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
 .combo li .bd{min-width:44px;margin-right:8px;font-size:12px;padding:2px 6px}
 .combo li small{color:var(--faint);display:block;margin:2px 0 0 52px}
+.combo .gx{border:0;background:none;color:var(--mute);font-size:12px;text-decoration:underline;cursor:pointer;padding:0 0 0 8px}
+.combo li small b{color:var(--ink)}
+.gbtn{margin:0 0 8px}
 .combo .cn{font-size:12.5px;color:var(--mute);margin:8px 0 0}
 .list{border-top:1px solid var(--line)}
 .it{border-bottom:1px solid var(--line)}
@@ -321,6 +324,7 @@ svg .lab:hover{fill:var(--pen);text-decoration:underline}
       <select id="fm" aria-label="수능최저 조건"><option value="">수능최저 전체</option><option value="n">최저 없음</option><option value="y">최저 있음</option><option value="ok">최저 충족만</option></select>
       <label class="chk" title="농어촌·기회균형·지역인재·특성화고·재직자 등"><input type="checkbox" id="fsp" checked> 특별전형 제외</label>
     </div>
+    <details class="combo" id="gbox"><summary>목표 학과 · 얼마나 올려야 하나</summary><div class="cbb" id="gout"></div></details>
     <details class="combo" id="cbox"><summary>원서 조합 추천</summary>
       <div class="cbb">
         <div class="cc">
@@ -382,9 +386,9 @@ const MET = ['cut70','75%','80%','cut50','avg','avg_admit'];
 const MLAB = {cut70:'70%컷','75%':'75%컷','80%':'80%컷',cut50:'50%컷',avg:'평균',avg_admit:'합격자평균'};
 const YRS = ['2024','2025','2026'];
 let D = null, SER = [], JSER = [], U = {}, UORD = [];
-let st = {mode:5, g:1.8, type:'교과', uni:'', q:'', sort:'z', bands:[1,1,1,1,1], show:120, mf:'', sat:{}, js:{}, im:'a', subj:null};
+let st = {mode:5, g:1.8, type:'교과', uni:'', q:'', sort:'z', bands:[1,1,1,1,1], show:120, mf:'', sat:{}, js:{}, im:'a', subj:null, goals:[]};
 try { Object.assign(st, JSON.parse(localStorage.getItem('jb-state') || '{}'), {show:120}); } catch (e) {}
-const snap = () => JSON.parse(JSON.stringify({mode:st.mode, g:st.g, type:st.type, sat:st.sat, js:st.js, im:st.im, subj:st.subj}));
+const snap = () => JSON.parse(JSON.stringify({mode:st.mode, g:st.g, type:st.type, sat:st.sat, js:st.js, im:st.im, subj:st.subj, goals:st.goals}));
 // 여러 학생: {list:[{id, name, data, at}], cur}. 이 브라우저 localStorage에만 둠
 let STU = {list: [], cur: ''};
 try { STU = Object.assign(STU, JSON.parse(localStorage.getItem('jb-students') || '{}')); } catch (e) {}
@@ -411,9 +415,9 @@ const CAT = [
   ['E','공통',['공통영어1','공통영어2','기본영어1','기본영어2'],4], ['E','일반선택',['영어Ⅰ','영어Ⅱ','영어 독해와 작문'],4],
   ['E','진로선택',['영미 문학 읽기','영어 발표와 토론','심화 영어','심화 영어 독해와 작문','직무 영어'],4], ['E','융합선택',['실생활 영어 회화','미디어 영어','세계 문화와 영어'],4],
   ['H','공통',['한국사1','한국사2'],3],
-  ['S','공통',['통합사회1','통합사회2'],4], ['S','일반선택',['세계시민과 지리','사회와 문화','세계사','현대사회와 윤리'],4],
+  ['S','공통',['통합사회1','통합사회2'],3], ['S','일반선택',['세계시민과 지리','사회와 문화','세계사','현대사회와 윤리'],4],
   ['S','진로선택',['한국지리 탐구','도시의 미래 탐구','동아시아 역사 기행','정치','법과 사회','경제','윤리와 사상','인문학과 윤리','국제 관계의 이해'],4],
-  ['C','공통',['통합과학1','통합과학2'],4], ['C','일반선택',['물리학','화학','생명과학','지구과학'],4],
+  ['C','공통',['통합과학1','통합과학2'],3], ['C','일반선택',['물리학','화학','생명과학','지구과학'],4],
   ['C','진로선택',['역학과 에너지','전자기와 양자','물질과 에너지','화학 반응의 세계','세포와 물질대사','생물의 유전','지구시스템과학','행성우주과학'],4],
   ['O','일반선택',['정보','기술·가정','한문','일본어','중국어','독일어','프랑스어','스페인어'],4], ['O','진로선택',['인공지능 기초','데이터 과학','소프트웨어와 생활','로봇과 공학세계'],4],
 ];
@@ -795,7 +799,7 @@ function list() {
   $('more').hidden = a.length <= st.show;
   $('more').textContent = `더 보기 (${(a.length - st.show).toLocaleString()}개 남음)`;
   CUR = shown;
-  comboDraw();
+  comboDraw(); goalDraw();
 }
 let CUR = [], ALL = [], BASE = [], COMBO = null, CBOFF = 0;
 function jitem(s, i) {
@@ -807,7 +811,7 @@ function jitem(s, i) {
   const wl = s.wOn ? ` · 반영 국${Math.round(s.w.k)} 수${Math.round(s.w.m)} 탐${Math.round(s.w.t)}${s.w.alts.length > 1 ? '(높은 쪽)' : ''}` : ' · 단순평균';
   const badge = s.b != null ? `<span class="bd" style="--c:var(${BC[s.b]})">${BAND[s.b]}</span>` : '<span class="bd pos">판정 전</span>';
   return `<div class="it"><button type="button" aria-expanded="false" data-i="${i}">
-    <span class="nm"><b>${esc(short(U[s.u].name))} ${esc(s.n)}</b><div>정시 ${esc(s.j)}${s.c ? ' · ' + esc(s.c) : ''}${wl}${pos ? ' · ' + pos : ''}${eng}</div></span>
+    <span class="nm"><b>${isGoal(s) ? '★ ' : ''}${esc(short(U[s.u].name))} ${esc(s.n)}</b><div>정시 ${esc(s.j)}${s.c ? ' · ' + esc(s.c) : ''}${wl}${pos ? ' · ' + pos : ''}${eng}</div></span>
     <span class="cut"><b>${f1(s.est.center)}</b> <span style="color:var(--mute)">±${s.est.sigma.toFixed(1)}</span><div>’24·’25·’26 ${ys}</div></span>
     ${badge}</button><div class="ev" hidden></div></div>`;
 }
@@ -832,7 +836,7 @@ function item(s, i, K) {
   const ys = YRS.map(y => s.y[y] && s.y[y].ref != null ? f2(s.y[y].ref) : '–').join(' · ');
   const badge = K ? `<span class="bd" style="--c:var(${BC[s.b]})">${BAND[s.b]}</span>` : `<span class="bd pos">${d < 0 ? '앞' : '뒤'} ${Math.abs(d).toFixed(2)}</span>`;
   return `<div class="it"><button type="button" aria-expanded="false" data-i="${i}">
-    <span class="nm"><b>${esc(short(U[s.u].name))} ${esc(s.n)}</b><div>${esc(s.j)}${s.c ? ' · ' + esc(s.c) : ''}${rtag} · ${pos} ${mtag(s)}</div>${rng}</span>
+    <span class="nm"><b>${isGoal(s) ? '★ ' : ''}${esc(short(U[s.u].name))} ${esc(s.n)}</b><div>${esc(s.j)}${s.c ? ' · ' + esc(s.c) : ''}${rtag} · ${pos} ${mtag(s)}</div>${rng}</span>
     <span class="cut"><b>${f2(s.est.center)}</b> <span style="color:var(--mute)">±${s.est.sigma.toFixed(2)}</span><div>’24·’25·’26 ${ys}</div></span>
     ${badge}</button><div class="ev" hidden></div></div>`;
 }
@@ -847,7 +851,7 @@ function evidence(s) {
   YRS.forEach(y => { const v = s.y[y]; if (v && v.src) v.src.forEach(k => { const e = D.src[k]; if (e) srcs.set(k, {e, pg: v.pg, y}); }); });
   const notes = [...new Set(YRS.map(y => s.y[y] && (s.y[y].gb ? '반영: ' + s.y[y].gb : null)).filter(Boolean))];
   const nt = [...new Set(YRS.map(y => s.y[y] && s.y[y].note).filter(Boolean))];
-  return `<div class="scroll"><table><thead><tr><th>학년도</th><th style="text-align:left">공개된 등급</th><th>비교에 쓴 70%컷</th><th>모집</th><th>경쟁률</th><th>충원</th></tr></thead><tbody>${rows}</tbody></table></div>
+  return `<p class="gbtn"><button type="button" class="btn" data-goal="${esc(gkey(s))}">${isGoal(s) ? '★ 목표에서 빼기' : '☆ 목표로 표시'}</button></p><div class="scroll"><table><thead><tr><th>학년도</th><th style="text-align:left">공개된 등급</th><th>비교에 쓴 70%컷</th><th>모집</th><th>경쟁률</th><th>충원</th></tr></thead><tbody>${rows}</tbody></table></div>
     ${(() => { const ru = ruleOf(s), sdS = stuFor(s); return `<p><b>반영 교과</b>: ${setLabel(ru.set)}${ru.split ? ` (이 대학은 계열마다 달라요. 학과 이름으로 ${FLAB[ru.f]}계열로 추정)` : ''}${ru.known ? '' : ' · 반영 교과를 확인하지 못해 국영수사과한으로 계산'}${typeof ru.set === 'object' ? ' (숫자는 교과별 반영 비율 %)' : ''}.${SUBJ() && sdS ? ` 내 반영 교과 평균 ${sdS.g5.toFixed(2)}${st.mode === 5 ? '등급(5등급제) → 9등급 ' + sdS.g9.toFixed(2) : '등급'}.` : ' 과목별 등급을 넣으면 이 교과만 골라 평균을 냅니다.'}${ru.y28 && sdS && sdS.plain != null && SUBJ() ? ` <b>대학 점수표 환산</b>: 등급별 점수 ${esc((ru.x.gk ? Object.entries(ru.x.gk).map(([k, t]) => kl(k) + ' ' + t.join('/')).join(', ') : ru.x.gs.join('/')))}로 과목마다 점수를 매겨 평균한 뒤 등급으로 되돌리면 ${sdS.g5.toFixed(2)}등급(단순 평균 ${sdS.plain.toFixed(2)})${Math.abs(sdS.g5 - sdS.plain) >= 0.05 ? (sdS.g5 > sdS.plain ? ' — 이 대학은 낮은 등급 과목의 감점이 커서 단순 평균보다 불리합니다' : ' — 이 대학 점수표에서는 단순 평균보다 유리합니다') : ' — 단순 평균과 거의 같습니다'}. 판정은 환산 등급으로 하고, 대학이 점수표를 실제로 어떻게 쓸지 불확실해서 판정 범위는 단순 평균 쪽까지 넓혀 보여줍니다.` : ''}${ru.y28 ? `${xLabel(ru.x) ? ' 계산에 넣은 방법: ' + esc(xLabel(ru.x)) + '.' : ''} 2028학년도 반영방법: ${esc(ru.note)}${ru.ach ? ` (성취도 ${ru.ach}%는 입력이 없어 등급만으로 계산)` : ''}${ru.src ? ' · 출처: ' + esc(ru.src) : ''}` : ` 학년별 비율, 진로선택 환산, 상위 N과목 같은 세부 방법은 반영하지 않았습니다.${ru.note ? ' 참고: ' + esc(ru.note) + '.' : ''}`}</p>`; })()}
     <p>추정 70%컷 ${f2(s.est.center)}등급, 판정 폭 ±${s.est.sigma.toFixed(2)} (자료 ${s.est.years.length}개년${s.est.proxy > 0 ? ', 일부 다른 지표로 추정' : ''}). 충원은 대학에 따라 인원 또는 마지막 예비번호입니다.</p>
     <p><b>수능최저(${/^2028/.test(s.mq.t) ? '2028' : '2027'}학년도 기준)</b>: ${esc(s.mq.t.replace(/^2028:\s*/, ''))}${s.mq.st === 1 && s.mq.r && hasSat() ? ` → ${mcheck(s) === 1 ? '입력한 예상 등급으로 충족' : mcheck(s) === 0 ? '입력한 예상 등급으로는 미충족' : '입력한 등급만으로는 판단 불가'}` : ''}${s.mq.src ? ' · 출처: ' + (s.mq.src === 'adiga' ? `<a href="https://www.adiga.kr/ucp/uvt/uni/univView.do?menuId=PCUVTINF2000" target="_blank" rel="noopener">대학어디가 2027학년도 전형별 주요사항</a>` : /^https?:/.test(s.mq.src) ? `<a href="${esc(s.mq.src)}" target="_blank" rel="noopener">${/^2028/.test(s.mq.t) ? '2028 대입전형 시행계획' : '2027 모집요강'}</a>` : esc(s.mq.src)) : ''}</p>
@@ -855,6 +859,8 @@ function evidence(s) {
     <p>출처: ${[...srcs.values()].map(({e, pg}) => (e[1] ? `<a href="${esc(e[1])}" target="_blank" rel="noopener">${esc(e[0])}</a>` : esc(e[0])) + (pg ? ` (${esc(/^\d+$/.test(String(pg).split(';')[0].trim()) ? String(pg).split(';')[0].trim() + '쪽' : String(pg).split(';')[0].trim() + ' 시트')})` : '')).join(', ') || '–'}</p>`;
 }
 $('list').addEventListener('click', e => {
+  const gb = e.target.closest('[data-goal]');
+  if (gb) { const on = toggleGoal(gb.dataset.goal); gb.textContent = on ? '★ 목표에서 빼기' : '☆ 목표로 표시'; const nm = gb.closest('.it').querySelector('.nm b'); nm.textContent = (on ? '★ ' : '') + nm.textContent.replace(/^★ /, ''); return; }
   const b = e.target.closest('.it>button'); if (!b) return;
   const ev = b.nextElementSibling, open = b.getAttribute('aria-expanded') === 'true';
   if (!open && !ev.innerHTML) { const s = CUR[+b.dataset.i]; ev.innerHTML = s.t === '정시' ? jevidence(s) : evidence(s); }
@@ -909,8 +915,105 @@ function buildReport() {
   }
   $('report').innerHTML = `<h1>${J ? '정시' : st.type === '교과' ? '학생부교과' : '학생부종합'} 합격 가능성 상담 리포트</h1>
     <div class="meta"><span>${nm ? esc(nm) + ' 학생 · ' : ''}2029학년도 대입(예비 고2) 기준</span><span>${ds} 작성${filt ? ' · 조건: ' + esc(filt) : ''}</span></div>
-    <h2>성적</h2>${rpGrades()}${COMBO && $('cbox').open && COMBO.picks.length ? `<h2>추천 원서 조합 (${J ? '정시 가·나·다군' : '교과 ' + COMBO.picks.length + '장'}, ${$('cbp').selectedOptions[0].text})</h2><table class="bt"><colgroup><col style="width:9%"><col style="width:36%"><col style="width:31%"><col style="width:${J ? 24 : 15}%">${J ? '' : '<col style="width:9%">'}</colgroup><thead><tr><th>판정</th><th>대학 · 학과</th><th>전형</th><th>${J ? '내 가중 백분위 / 합격선' : '내 등급 / 합격선'}</th>${J ? '' : '<th>최저</th>'}</tr></thead><tbody>${COMBO.picks.map(p => { const l = comboLine(p, J); return `<tr><td>${BAND[p.b]}</td><td>${esc(l.name)}</td><td>${esc(l.sub)}</td><td class="n">${esc(l.nums.replace('내 ', '').replace('합격선 ', ''))}</td>${J ? '' : `<td>${esc(l.min)}</td>`}</tr>`; }).join('')}</tbody></table>` : ''}${body || '<p>판정할 학과가 없습니다. 성적을 넣었는지, 필터가 너무 좁지 않은지 확인하세요.</p>'}
+    <h2>성적</h2>${rpGrades()}${J ? '' : goalReport()}${COMBO && $('cbox').open && COMBO.picks.length ? `<h2>추천 원서 조합 (${J ? '정시 가·나·다군' : '교과 ' + COMBO.picks.length + '장'}, ${$('cbp').selectedOptions[0].text})</h2><table class="bt"><colgroup><col style="width:9%"><col style="width:36%"><col style="width:31%"><col style="width:${J ? 24 : 15}%">${J ? '' : '<col style="width:9%">'}</colgroup><thead><tr><th>판정</th><th>대학 · 학과</th><th>전형</th><th>${J ? '내 가중 백분위 / 합격선' : '내 등급 / 합격선'}</th>${J ? '' : '<th>최저</th>'}</tr></thead><tbody>${COMBO.picks.map(p => { const l = comboLine(p, J); return `<tr><td>${BAND[p.b]}</td><td>${esc(l.name)}</td><td>${esc(l.sub)}</td><td class="n">${esc(l.nums.replace('내 ', '').replace('합격선 ', ''))}</td>${J ? '' : `<td>${esc(l.min)}</td>`}</tr>`; }).join('')}</tbody></table>` : ''}${body || '<p>판정할 학과가 없습니다. 성적을 넣었는지, 필터가 너무 좁지 않은지 확인하세요.</p>'}
     <div class="ft">판정: 최근 3년(2024~2026학년도) 최종등록자 70%컷을 학과별로 추정하고, 지난 결과로 다음 해를 맞혀 본 오차로 판정 폭을 정했습니다. 안정·적정·소신·상향 순으로 합격 가능성이 낮아집니다. ${J ? '정시는 각 대학 2028 반영비율로 가중한 백분위 근사치입니다.' : '내신은 각 대학 2028 시행계획의 반영 교과·과목·점수표로 다시 계산했습니다(과목별 입력 시). 5등급→9등급 환산과 2028 수능 개편 때문에 실제와 차이가 날 수 있습니다.'} 수능최저와 세부 기준은 2028학년도 시행계획 기준이며, 지원 전 해당 연도 모집요강으로 꼭 다시 확인하세요. · hotcrystal0306-svg.github.io/baechi</div>`;
+}
+
+// ---- 목표 학과: 남은 학기에 필요한 평균, 1등급 올리면 효과가 큰 과목
+const gkey = s => [s.u, s.t, s.j, s.n, s.c || ''].join('|');
+const isGoal = s => (st.goals || []).includes(gkey(s));
+function toggleGoal(k) {
+  st.goals = st.goals || []; const i = st.goals.indexOf(k);
+  if (i >= 0) st.goals.splice(i, 1); else { st.goals.push(k); $('gbox').open = true; }
+  save(); goalDraw(); return i < 0;
+}
+const SEMQ = ['1-1', '1-2', '2-1', '2-2', '3-1'];
+// 9등급 목표 t 이하가 되는 가장 큰 5등급 평균 (5등급 1.00도 t보다 나쁘면 null)
+function g9to5(t) {
+  if (st.mode === 9) return t >= 1 ? t : null;
+  if (Engine.g5to9(1).g9 > t) return null;
+  let lo = 1, hi = 5; for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (Engine.g5to9(m).g9 <= t) lo = m; else hi = m; } return lo;
+}
+const setHas = (set, r) => Array.isArray(set) ? set.some(a => setHas(a, r)) : typeof set === 'object' ? Object.keys(set).some(g => setHas(g, r)) : set.includes(r.g) || (set.includes('u') && UNI_RE.test(r.n));
+function goalCalc(s) {
+  const ru = ruleOf(s), now = stuFor(s); if (!now || !s.est) return null;
+  const c = s.est.center, sg = s.est.sigma, T = [c, c - sg];   // 적정(합격선), 안정(합격선 - 판정 폭)
+  const out = {now, b: bandIdx((now.g9 - c) / sg), ru, c, sg};
+  if (!SUBJ()) { out.need = T.map(g9to5); return out; }
+  const val = () => { const v = subjAvg(ru.set, ru.x); return v == null ? null : toS(v).g9; };
+  const done = SEMQ.filter(q => st.subj.some(r => r.sem === q && r.v != null));
+  const last = done[done.length - 1];
+  const left = last ? SEMQ.slice(SEMQ.indexOf(last) + 1) : [];
+  out.left = left;
+  if (last && left.length) {
+    // 남은 학기도 가장 최근 학기와 비슷한 학점으로 같은 교과를 듣는다고 보고, 그 학기들 평균을 F로 둠
+    const tpl = {}; for (const r of st.subj) if (r.sem === last && r.v != null) tpl[r.g] = (tpl[r.g] || 0) + (r.c > 0 ? r.c : 1);
+    const fut = left.flatMap(q => Object.entries(tpl).map(([g, cr]) => ({sem: q, g, n: '예상 ' + GNAME[g], c: cr, v: 1})));
+    const at = F => { fut.forEach(r => r.v = F); st.subj.push(...fut); const v = val(); st.subj.splice(st.subj.length - fut.length); return v; };
+    const MX = st.mode === 9 ? 9 : 5;
+    out.need = T.map(t => { if (at(1) > t + 1e-9) return null; if (at(MX) <= t) return MX; let lo = 1, hi = MX; for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (at(m) <= t) lo = m; else hi = m; } return lo; });
+    // 남은 학기에 교과마다 최근 학기 등급을 그대로 받는다고 보고, 한 교과만 1등급 올리면 얼마나 좋아지나
+    const gv = {}; for (const g in tpl) { let w = 0, t = 0; for (const r of st.subj) if (r.sem === last && r.v != null && r.g === g) { const c = r.c > 0 ? r.c : 1; w += c; t += c * r.v; } gv[g] = t / w; }
+    const run = (up) => { fut.forEach(r => r.v = r.g === up ? Math.max(1, gv[r.g] - 1) : gv[r.g]); st.subj.push(...fut); const v = val(); st.subj.splice(st.subj.length - fut.length); return v; };
+    const base = run(null);
+    out.keep = base; out.kb = base == null ? null : bandIdx((base - c) / sg);
+    out.geff = []; out.gzero = []; out.gtop = [];
+    for (const g in tpl) {
+      if (gv[g] <= 1) { out.gtop.push(GNAME[g]); continue; }
+      const d = base - run(g);
+      if (d > 0.005) out.geff.push({g, v0: gv[g], d}); else out.gzero.push(GNAME[g]);
+    }
+    out.geff.sort((p, q) => q.d - p.d);
+  }
+  // 과목 하나를 1등급 올리면 (이 학과 반영 기준) 9등급 환산이 얼마나 좋아지나
+  out.eff = []; out.zero = [];
+  for (const r of st.subj) {
+    if (r.v == null || r.sem === 'avg' || r.v <= 1) continue;
+    const v0 = r.v; r.v = Math.max(1, v0 - 1); const g = val(); r.v = v0;
+    const d = g == null ? 0 : now.g9 - g;
+    if (d > 0.005) out.eff.push({r, v0, d}); else out.zero.push(r.n || GNAME[r.g]);
+  }
+  out.eff.sort((p, q) => q.d - p.d);
+  return out;
+}
+const gname = s => `${short(U[s.u].name)} ${s.n}`;
+const fG = v => v == null ? '–' : v.toFixed(2);
+const semL = q => q.replace('-', '학년 ') + '학기';
+function needTxt(o, i) {
+  const v = o.need && o.need[i], lab = ['적정', '안정'][i];
+  if (!o.need) return '';
+  if (v == null) return `${lab}: ${SUBJ() ? '남은 학기를 모두 1등급 받아도' : '평균 1.00이어도'} 어려워요`;
+  if (v >= (st.mode === 9 ? 9 : 5) - 1e-6) return `${lab}: 지금 성적만으로 충분해요`;
+  return `${lab}: ${SUBJ() ? '남은 학기 ' : ''}반영 교과 평균 <b>${fG(v)}</b> 이하${st.mode === 5 ? '(5등급제)' : ''}`;
+}
+const goalList = () => (st.goals || []).map(k => SER.find(s => gkey(s) === k)).filter(Boolean);
+function goalDraw() {
+  const box = $('gout'); if (!box) return;
+  const G = goalList();
+  $('gbox').querySelector('summary').textContent = `목표 학과 · 얼마나 올려야 하나${G.length ? ` (${G.length})` : ''}`;
+  if (!G.length) { box.innerHTML = '<p class="cn">학과 목록에서 학과를 눌러 펼치고 <b>☆ 목표로 표시</b>를 누르면 여기에 모여요. 남은 학기에 평균 몇 등급이 필요한지, 어떤 과목을 1등급 올리면 효과가 큰지 보여 줘요.</p>'; return; }
+  if (JS()) { box.innerHTML = '<p class="cn">목표 학과 계산은 학생부교과·종합 탭에서 볼 수 있어요.</p>'; return; }
+  for (const k in cacheS) delete cacheS[k];
+  box.innerHTML = '<ol>' + G.map(s => {
+    const o = goalCalc(s), x = `<button type="button" class="gx" data-ungoal="${esc(gkey(s))}">빼기</button>`;
+    if (!o) return `<li><b>${esc(gname(s))}</b> <span style="color:var(--mute)">${esc(s.j)}</span>${x}<small>성적을 넣으면 계산해요.</small></li>`;
+    const nowT = `지금 반영 평균 ${fG(o.now.g5)}${st.mode === 5 ? `(5) → 9등급 ${fG(o.now.g9)}` : ''} · 합격선 ${fG(o.c)}`;
+    const left = !SUBJ() ? '' : o.left && o.left.length ? `남은 학기 ${o.left.map(semL).join('·')}` : '남은 학기 없음';
+    const g1 = v => (Math.round(v * 10) / 10).toString();
+    const keep = o.keep != null ? `지금처럼 받으면 최종 9등급 약 ${fG(o.keep)} → <b>${BAND[o.kb]}</b>` : '';
+    const eff = !SUBJ() ? '' : o.geff ? (o.geff.length ? '남은 학기에 한 교과만 1등급 올리면: ' + o.geff.map(e => `${GNAME[e.g]} ${g1(e.v0)}→${g1(Math.max(1, e.v0 - 1))} <b>-${e.d.toFixed(2)}</b>`).join(' · ') + ' <span style="color:var(--faint)">(9등급 환산이 좋아지는 정도, 큰 순)</span>' : '') + (o.gtop.length ? `${o.geff.length ? ' · ' : ''}이미 1등급: ${o.gtop.join('·')}` : '')
+      : o.eff.length ? '그 과목이 1등급 높았다면: ' + o.eff.slice(0, 4).map(e => `${esc(e.r.n || GNAME[e.r.g])} ${e.v0}→${Math.max(1, e.v0 - 1)} <b>-${e.d.toFixed(2)}</b>`).join(' · ') : '';
+    const zero = SUBJ() && (o.geff ? o.gzero : o.zero).length ? `이 학과엔 영향 없음: ${esc([...new Set(o.geff ? o.gzero : o.zero)].join('·'))}` : '';
+    return `<li><span class="bd" style="--c:var(${BC[o.b]})">${BAND[o.b]}</span><b>${esc(gname(s))}</b> <span style="color:var(--mute)">${esc(s.j)}${s.c ? ' · ' + esc(s.c) : ''}</span>${x}
+      <small>${nowT}${left ? ' · ' + left : ''}</small><small>${needTxt(o, 0)} · ${needTxt(o, 1)}</small>${keep ? `<small>${keep}</small>` : ''}${eff ? `<small>${eff}</small>` : ''}${zero ? `<small>${zero}</small>` : ''}${SUBJ() && o.ru.x.top ? `<small>이 학과는 등급 좋은 상위 ${o.ru.x.top.n}과목만 반영해요. 1등급 과목이 충분히 쌓이면 나머지 과목 등급은 계산에서 빠져요.</small>` : ''}</li>`;
+  }).join('') + `</ol><p class="cn">남은 학기에도 가장 최근 학기와 비슷한 학점으로 같은 교과를 듣는다고 보고, 각 대학 반영 방법으로 계산했어요. 적정은 합격선(70%컷 추정), 안정은 거기서 판정 폭만큼 더 좋은 성적이에요. ${st.type === '종합' ? '종합전형은 서류·면접이 중요해서 등급은 참고만 하세요. ' : ''}${SUBJ() ? '' : '과목별 입력으로 바꾸면 남은 학기 필요 평균과 과목별 효과까지 보여 줘요.'}</p>`;
+}
+$('gout').addEventListener('click', e => { const b = e.target.closest('[data-ungoal]'); if (b) { toggleGoal(b.dataset.ungoal); list(); } });
+function goalReport() {
+  const G = goalList(); if (!G.length) return '';
+  for (const k in cacheS) delete cacheS[k];
+  const strip = t => t.replace(/<\/?b>/g, '');
+  return `<h2>목표 학과</h2><table class="bt"><colgroup><col style="width:27%"><col style="width:15%"><col style="width:32%"><col style="width:26%"></colgroup><thead><tr><th>대학 · 학과</th><th>지금</th><th>필요한 평균</th><th>올리면 효과 큰 교과</th></tr></thead><tbody>${G.map(s => { const o = goalCalc(s); if (!o) return ''; return `<tr><td>${esc(gname(s))}<br><span style="font-size:8pt">${esc(s.j)}</span></td><td>${BAND[o.b]} · ${fG(o.now.g5)}${st.mode === 5 ? '(5)' : ''}</td><td>${strip(needTxt(o, 0))}<br>${strip(needTxt(o, 1))}</td><td>${SUBJ() && o.geff ? o.geff.slice(0, 3).map(e => GNAME[e.g]).join(', ') || '–' : '–'}</td></tr>`; }).join('')}</tbody></table>`;
 }
 // ---- 원서 조합 추천
 // 성향별 [안정, 적정, 소신, 상향] 장수
@@ -1087,9 +1190,9 @@ for (const k of ['k','m','t1','t2','e']) {
 }
 
 // ---- 학생관리에서 넘겨받은 성적 (#mg=…, 이름 없음)
-const GCRED = {K:8, M:8, E:8, S:8, C:8, H:6};   // 고1 교과별 학점 합 (교과 평균을 이 비율로 가중)
+const GCRED = {K:8, M:8, E:8, S:6, C:6, H:6};   // 고1 교과별 학점 합 (교과 평균을 이 비율로 가중)
 // ---- 학생 저장·불러오기
-const BLANK = () => ({mode:5, g:1.8, type:'교과', sat:{}, js:{}, im:'s', subj: SUBJ0.map(r => ({...r}))});
+const BLANK = () => ({mode:5, g:1.8, type:'교과', sat:{}, js:{}, im:'s', subj: SUBJ0.map(r => ({...r})), goals: []});
 const fmtAt = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
 function stuMsg(t) { $('stmsg').textContent = t; }
 function stuList() {
