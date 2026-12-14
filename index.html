@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>수시 합격 가능성 배치표</title>
+<meta name="claude:search" content="5등급제 내신 평균을 넣으면 36개 대학 학과별 수시 학생부교과 합격 가능성을 2024~2026학년도 입시결과와 비교해 안정·적정·소신·상향·위험으로 보여주는 배치표 도구입니다. 대학별 합격선 분포 그림 위에 학생 위치가 선으로 표시되고, 학과마다 연도별 컷과 원본 출처를 펼쳐 볼 수 있습니다. 학생부종합은 판정 없이 위치만 보여줍니다. 입결 비교, 대학 배치표, 내신 합격선 조회 도구.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+/* VOICE work tool for students and teachers: exact, calm, trustworthy
+   IDEA the classroom 배치표 sheet: universities as rows, grade lines as marks, a red-pen line for the student
+   PICTURE live 배치표 — every department's estimated 70% cut as a dot per university row, the student as a red line with its range band
+   COLOUR white ground, ink #121a24, verdict scale blue→amber→red, red pen #d7263d as the one accent
+   TYPE Pretendard 800 for figures and titles, Pretendard for text
+   LAYOUT top: title + input panel with the big converted grade; then the 배치표 full width; then the list; phone stacks title, picture, controls with a slim sticky grade bar */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f141b);--ink:light-dark(#121a24,#e8edf3);--mute:light-dark(#5b6675,#9aa6b4);--line:light-dark(#dde2e8,#2a3340);--panel:light-dark(#f3f5f8,#171e28);--pen:light-dark(#d7263d,#ff5d6e);
+--b0:light-dark(#1546b0,#6e9bff);--b1:light-dark(#3d8be8,#5fb0ff);--b2:light-dark(#e8a10f,#f5b82e);--b3:light-dark(#e8590c,#ff8a3d);--b4:light-dark(#b8202f,#ff5a63);--bx:light-dark(#8a96a6,#6d7a8b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Pretendard Variable",Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;overflow-x:clip;word-break:keep-all}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.1;letter-spacing:-.02em;margin:0 0 6px;font-weight:800;text-wrap:balance}
+h2{font-size:24px;letter-spacing:-.01em;margin:0 0 12px;font-weight:800}
+.lead{color:var(--mute);margin:0;max-width:62ch}
+.top{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px 40px;align-items:end;border-bottom:3px solid var(--ink);padding-bottom:20px}
+.panel{background:var(--panel);border-radius:10px;padding:16px 18px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px 20px;align-items:center}
+.big{font-weight:800;font-size:clamp(40px,6vw,60px);line-height:1;letter-spacing:-.03em;color:var(--pen);white-space:nowrap;font-variant-numeric:tabular-nums}
+.big small{font-size:15px;color:var(--mute);font-weight:600;display:block;letter-spacing:0;margin-top:6px}
+.ctl{display:grid;gap:10px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+label{font-size:14px;color:var(--mute)}
+input[type=number],input[type=search],select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:44px}
+input[type=number]{width:6.2em;font-weight:700;font-variant-numeric:tabular-nums}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--b1);outline-offset:2px}
+input[type=range]{width:100%;accent-color:var(--pen);height:32px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{font:inherit;font-size:15px;border:0;background:var(--bg);color:var(--ink);padding:0 14px;min-height:42px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:700}
+.chart{margin-top:22px}
+.chart-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 20px;align-items:baseline;margin-bottom:6px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;color:var(--mute)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:0}
+.fig{position:relative;height:var(--h,560px)}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font-size:13px;fill:var(--ink)}
+svg .lab{cursor:pointer}
+svg .lab:hover{fill:var(--pen)}
+.tally{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:8px;margin:18px 0 6px}
+.tally button{font:inherit;text-align:left;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:10px 12px;cursor:pointer;min-height:44px}
+.tally button[aria-pressed=false]{opacity:.45}
+.tally b{display:block;font-size:26px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.tally span{font-size:14px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.filters input[type=search]{flex:1 1 14em}
+.list{border-top:2px solid var(--ink)}
+.it{border-bottom:1px solid var(--line)}
+.it>button{all:unset;box-sizing:border-box;width:100%;display:grid;grid-template-columns:minmax(0,1fr) 8.5em 5.6em;gap:12px;align-items:center;padding:10px 4px;cursor:pointer}
+.it>button:hover{background:var(--panel)}
+.it>button:focus-visible{outline:3px solid var(--b1)}
+.nm b{font-weight:700}
+.nm div{font-size:14px;color:var(--mute)}
+.cut{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cut b{font-size:18px}
+.cut div{font-size:13px;color:var(--mute)}
+.bd{justify-self:end;font-weight:800;font-size:15px;border-radius:6px;padding:4px 10px;color:#fff;white-space:nowrap}
+.bd.pos{background:transparent;color:var(--ink);border:1px solid var(--line);font-weight:600;font-size:14px}
+.ev{padding:4px 4px 16px;font-size:15px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--mute);font-weight:600}
+.ev p{margin:8px 0;color:var(--mute);font-size:14px}
+.ev a{color:var(--b0)}
+.more{font:inherit;margin:14px 0;min-height:44px;padding:0 18px;border-radius:8px;border:1px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
+.method{background:var(--panel)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(18em,1fr));gap:20px 36px}
+.cols h3{font-size:17px;margin:0 0 6px}
+.cols p,.cols li{font-size:15px;margin:0 0 8px}
+.cols ul{padding-left:1.1em;margin:0}
+.load{color:var(--mute);font-size:15px}
+.sat{margin-top:4px;border-top:1px solid var(--line);padding-top:8px}
+.sat summary{cursor:pointer;font-weight:700;font-size:15px;min-height:32px;display:flex;align-items:center}
+.satg{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin:8px 0 4px}
+.satg label{display:flex;flex-direction:column;font-size:13px;color:var(--mute);gap:2px}
+.satg input{font:inherit;font-size:16px;width:100%;min-height:38px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);text-align:center;padding:0}
+.mq{display:inline-block;font-size:13px;font-weight:700;border-radius:4px;padding:0 6px;margin-left:2px;border:1px solid var(--line);color:var(--mute)}
+.mq.y{color:var(--b3);border-color:var(--b3)}.mq.ok{color:#fff;background:var(--b1);border-color:var(--b1)}.mq.no{color:#fff;background:var(--b4);border-color:var(--b4)}
+@media(max-width:600px){.satg{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.sj{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--bg)}
+.sj table{width:100%;border-collapse:collapse;font-size:14px}
+.sj td,.sj th{padding:3px 4px;text-align:center}
+.sj th{font-size:12px;color:var(--mute);font-weight:600}
+.sj td:first-child{text-align:left;color:var(--mute);font-size:13px;white-space:nowrap}
+.sj input{font:inherit;font-size:15px;min-height:34px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);padding:0 6px;width:100%;box-sizing:border-box}
+.sj input.gr,.sj input.cr{text-align:center;width:56px}
+.sj input.bad{border-color:#d14343}
+.sj .x{border:0;background:none;color:var(--mute);cursor:pointer;font-size:16px}
+.sj .add{font:inherit;font-size:12px;border:1px dashed var(--line);background:none;color:var(--mute);border-radius:6px;padding:2px 8px;cursor:pointer}
+.sj details.sem{border-bottom:1px solid var(--line);padding:6px 0}
+.sj details.sem summary{cursor:pointer;font-size:14px;list-style:none}
+.sj details.sem summary span{color:var(--mute);font-size:12px;margin-left:6px}
+.sj select{font:inherit;font-size:13px;min-height:32px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);padding:0 4px}
+.sj select.addsel{margin-top:6px;max-width:100%}
+.sj td span{font-size:14px}
+.sj .sum{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mute);margin-top:6px}
+.sj .sum b{color:var(--ink)}
+.jin{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.jin label{display:flex;flex-direction:column;font-size:13px;color:var(--mute);gap:2px}
+.jin input{font:inherit;font-size:16px;font-weight:700;width:100%;min-height:42px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);text-align:center;padding:0;font-variant-numeric:tabular-nums}
+[hidden]{display:none!important}
+.empty{padding:24px 4px;color:var(--mute)}
+@media(max-width:820px){.top{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.panel{grid-template-columns:minmax(0,1fr);position:sticky;top:0;z-index:2}.big{font-size:40px}.it>button{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"n b" "c c"}.nm{grid-area:n}.bd{grid-area:b}.cut{grid-area:c;text-align:left}table{font-size:13px}th,td{padding:6px 4px}}
+@media(prefers-reduced-motion:no-preference){.dot{transition:fill .25s}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <div class="top">
+    <div>
+      <h1>2029학년도 합격 가능성 배치표</h1>
+      <p class="lead">수시는 5등급제 내신(평균 하나 또는 과목별 등급), 정시는 수능(모의고사) 백분위를 넣으면 36개 대학 학과별 최근 3년 입시결과(2024~2026학년도)와 비교합니다. 성적은 이 화면 안에서만 계산되고 어디로도 보내지지 않습니다.</p>
+    </div>
+    <div class="panel" id="panel">
+      <div class="big" id="big">–<small id="bigsub">9등급 환산</small></div>
+      <div class="ctl">
+        <div class="row" id="susi1">
+          <label for="g">내신 평균</label>
+          <input type="number" id="g" step="0.01" min="1" max="5" value="1.80" inputmode="decimal">
+          <span class="seg" role="group" aria-label="입력 등급제"><button type="button" id="m5" aria-pressed="true">5등급제</button><button type="button" id="m9" aria-pressed="false">9등급제</button></span>
+        </div>
+        <input type="range" id="gr" min="1" max="5" step="0.01" value="1.80" aria-label="내신 평균 조절">
+        <div class="row" id="susi2"><span class="seg" role="group" aria-label="내신 입력 방식"><button type="button" id="iA" aria-pressed="true">평균 하나만</button><button type="button" id="iS" aria-pressed="false">과목별 등급</button></span></div>
+        <div id="sjw" class="sj" hidden></div>
+        <div id="jin" hidden><div class="jin"><label>국어 백분위<input id="j_k" inputmode="numeric" maxlength="3"></label><label>수학 백분위<input id="j_m" inputmode="numeric" maxlength="3"></label><label>탐구1 백분위<input id="j_t1" inputmode="numeric" maxlength="3"></label><label>탐구2 백분위<input id="j_t2" inputmode="numeric" maxlength="3"></label><label>영어 등급<input id="j_e" inputmode="numeric" maxlength="1"></label></div>
+          <p class="load" style="font-size:13px;margin:6px 0 0">모의고사 성적표의 백분위(0~100)를 넣으세요. 학과마다 그 대학 2027 반영비율로 국·수·탐(두 과목 평균)을 가중해 비교합니다. 영어는 등급만 봅니다.</p></div>
+        <div class="row"><span class="seg" role="group" aria-label="전형 유형"><button type="button" id="tK" aria-pressed="true">학생부교과</button><button type="button" id="tJ" aria-pressed="false">학생부종합</button><button type="button" id="tS" aria-pressed="false">정시(수능)</button></span></div>
+        <details class="sat" id="sat"><summary>수능 예상 등급 넣기 (선택) · 최저 충족 확인</summary>
+          <div class="satg"><label>국어<input id="s_k" inputmode="numeric" maxlength="1"></label><label>수학<input id="s_m" inputmode="numeric" maxlength="1"></label><label>영어<input id="s_e" inputmode="numeric" maxlength="1"></label><label>탐구1<input id="s_t1" inputmode="numeric" maxlength="1"></label><label>탐구2<input id="s_t2" inputmode="numeric" maxlength="1"></label><label>한국사<input id="s_h" inputmode="numeric" maxlength="1"></label></div>
+          <p class="load" style="font-size:13px;margin:0">1~9등급. 2027학년도(현 고3) 최저 기준으로 확인합니다. 비워 두면 최저가 있는지만 표시합니다.</p>
+        </details>
+      </div>
+    </div>
+  </div>
+
+  <section class="chart" aria-label="대학별 합격선 분포">
+    <div class="chart-head">
+      <h2 id="ctitle">대학별 학과 합격선과 내 위치</h2>
+      <div class="legend" id="legend"></div>
+    </div>
+    <p class="load" id="load">입시결과 자료를 불러오는 중…</p>
+    <div class="fig" id="fig"><svg id="svg" role="img" aria-label="대학별로 학과의 추정 70%컷을 점으로, 학생 성적을 빨간 선으로 표시한 그림"></svg></div>
+  </section>
+</div></header>
+
+<main class="band" style="padding-top:0"><div class="wrap">
+  <h2 id="ltitle">학과별 판정</h2>
+  <div class="tally" id="tally"></div>
+  <div class="filters">
+    <select id="fu" aria-label="대학 선택"><option value="">모든 대학</option></select>
+    <input type="search" id="fq" placeholder="학과·전형 검색 (예: 경영, 지역균형)" aria-label="학과 검색">
+    <select id="fs" aria-label="정렬"><option value="z">판정 순 (같은 판정 안에서는 도전적인 학과 먼저)</option><option value="c">합격선 높은 순</option><option value="u">대학 순</option></select>
+    <select id="fm" aria-label="수능최저 조건"><option value="">수능최저: 모두</option><option value="n">최저 없는 전형만</option><option value="y">최저 있는 전형만</option><option value="ok">최저 충족하는 곳만 (예상 등급 기준)</option></select>
+  </div>
+  <div class="list" id="list"></div>
+  <button type="button" class="more" id="more" hidden>더 보기</button>
+</div></main>
+
+<section class="band method" id="method"><div class="wrap">
+  <h2>판정은 이렇게 나옵니다</h2>
+  <div class="cols">
+    <div><h3>1. 5등급을 9등급으로 옮깁니다</h3><p>2028학년도 이후 5등급제 입시결과는 아직 없습니다. 그래서 가상 학생 15만 명을 만들어 같은 성적을 5등급제와 9등급제로 각각 매겨 보고, 5등급 평균이 같은 학생들이 9등급으로는 평균 몇 등급이었는지 표로 만들어 옮깁니다(20과목, 과목 간 성적 상관 0.8 가정. 상관을 0.6~0.9로 바꿔도 1.3 → 1.95~2.1로 거의 같음). 공부 잘하는 학생은 대부분 과목에서 같이 잘하므로, 등급 구간을 따로따로 옮기는 단순 환산보다 상위권이 덜 불리하게 나옵니다. 범위는 같은 5등급 평균 학생들의 가운데 50%입니다.</p><p id="conv"></p></div>
+    <div><h3>2. 학과마다 70%컷을 추정합니다</h3><p>대학마다 공개하는 지표가 다릅니다(70%컷, 50%컷, 평균 등). 두 지표를 함께 공개한 행에서 차이를 직접 재서 모두 최종등록자 70%컷 기준으로 맞췄습니다. 최근 해에 더 큰 비중(2026 50%, 2025 30%, 2024 20%)을 둡니다.</p><p id="offs"></p></div>
+    <div><h3>3. 흔들림까지 계산해 판정합니다</h3><p>학과별 판정 폭은 네 가지를 합쳐 정합니다: 기본 변동, 그 학과 합격선이 해마다 움직인 폭, 모집인원(인원이 적을수록 한두 명에 합격선이 크게 흔들려 넓힘), 합격선 수준(1등급대 학과는 해마다 거의 안 움직이고 5등급 아래는 크게 움직여서, 1.5등급 학과 ±0.3 안팎, 3등급 ±0.45, 5등급 ±0.8 안팎). 1년치 자료뿐이거나 70%컷이 아닌 지표(평균·50%컷)로 추정한 학과도 넓힙니다. 각 값은 2024→2025, 2024·2025→2026 두 번의 예측이 가장 잘 맞도록 정했습니다. 같은 전형이 이름만 바뀐 경우(예: 전남대 ‘학생부교과(일반전형)’→‘학생부교과(일반)’, 한양대 ‘지역균형발전’→‘추천형’)와 학과 표기만 다른 경우는 한 줄로 이어 붙였습니다.</p><ul><li><b>안정</b> 합격선보다 판정 폭 1배 이상 앞섬</li><li><b>적정</b> 합격선 안쪽</li><li><b>소신</b> 합격선 뒤, 폭 1배 안</li><li><b>상향</b> 폭 1~2배 뒤</li><li><b>위험</b> 폭 2배 넘게 뒤</li></ul></div>
+    <div><h3>검증: 지난 해를 맞혀 보기</h3><p>2024·2025학년도 자료만으로 2026학년도 70%컷을, 2024학년도 자료만으로 2025학년도 70%컷을 예측해 실제와 비교했습니다. 교과 오차 중앙값은 2026학년도 0.23등급(2,155개 학과), 2025학년도 0.26등급(2,153개)이었습니다. 실제 70%컷 안쪽이었던 비율은 2026학년도 기준 안정 95%·적정 49%·소신 10%·상향 3%·위험 1%, 2025학년도 기준 안정 96%·적정 64%·소신 20%·상향 7%·위험 2%입니다. 70%컷 밖에서도 합격자가 나오므로 실제 합격 확률은 이보다 조금 높습니다.</p></div>
+    <div><h3>정시(수능)는 이렇게 비교합니다</h3><p>대학어디가에 공시된 학과별 <b>최종등록자 70% 순위 학생의 국어·수학·탐구 백분위 평균</b>을 합격선으로 씁니다(2024~2026학년도, 같은 연도 비중). 입력한 백분위는 학과마다 그 대학 반영비율로 가중합니다(탐구 1과목만 보는 대학은 두 과목 중 높은 쪽).</p><p>판정 폭은 지난 결과로 다음 해를 예측해 본 오차에 맞췄습니다(2024→2025, 2024·2025→2026 두 번 모두에서 가장 잘 맞는 값). 합격선이 90점이면 ±2.3점, 80점 ±3.3점, 70점 ±4.3점이고, 학과 자체의 해마다 변동이 크면 더 넓히며, 1년치뿐인 학과는 1.3배로 넓힙니다. 예측 오차 중앙값은 2026학년도 2.2점(1,487개 학과), 2025학년도 1.9점(1,446개)이었습니다. 실제로 70%컷 안쪽이었던 비율은 2026학년도 기준 안정 97%·적정 47%·소신 12%·상향 3%, 2025학년도 기준 안정 99%·적정 82%·소신 37%·상향 7%입니다. 합격선 전체가 오른 해(2026)와 내린 해(2025)의 차이가 커서, 두 해를 평균하면 적정은 3명 중 2명, 소신은 4명 중 1명꼴입니다.</p><ul><li><b>학교별 반영비율</b>: 대학어디가 2027학년도 정시 주요사항에서 학과마다 국어·수학·탐구 비율을 옮겨, 합격선(70% 학생의 영역별 백분위)과 내 성적을 같은 비율로 가중 평균해 비교합니다. ‘A·B형 중 높은 점수’, ‘국·수 중 택1’, ‘세 영역 중 상위 2개’ 같은 규칙은 모든 경우를 계산해 높은 쪽을 씁니다. 2,475개 학과 중 2,368개에 적용했습니다. 가천대·성균관대·성신여대는 대학어디가에 비율이 없어 2027학년도 정시모집요강 원문에서 옮겼습니다. 반영비율을 찾지 못한 강원대 강릉원주, 영어까지 성적순으로 매기는 서울여대·덕성여대 일부·강원대 삼척은 단순 평균입니다. 가중해도 2026학년도 예측 오차는 같았습니다(중앙값 2.2점).</li><li>그래도 백분위 근사입니다. 대학은 표준점수·변환표준점수, 과탐·미적분 가산점, 영어·한국사 등급 점수를 씁니다. 지원 전에는 대학 환산점수로 다시 확인하세요.</li><li>합격선 전체가 해마다 1~2점씩 오르내립니다(2025 −1.0, 2026 +2.1). 특정 해 흐름을 미리 반영하지 않았습니다.</li><li>2028 수능부터 국어·수학 선택과목이 없어지고 탐구는 통합사회·통합과학이 됩니다. 백분위 자체는 비교할 수 있지만, 과목 구성이 달라 합격선이 움직일 수 있습니다.</li><li>‘뇌·인지과학부/뇌인지과학부’, ‘○○학부 ○○전공/○○학부(○○전공)’처럼 해마다 표기만 다른 학과는 한 학과로 이어 붙였습니다.</li><li>실기·체육·예능 학과와 농어촌·기회균형 등 특별전형은 뺐습니다. 3명 이하 모집단위 등 대학이 공개하지 않은 칸은 비어 있습니다. 백분위가 공시되지 않아 빠진 해: 중앙대 2024·2025, 동국대 2024·2025, 가천대 2026, 광운대 2025, 성신여대 2025, 서울여대 2025, 덕성여대 2024. 경북대 2024는 백분위 합만 공시돼, 2개·3개 영역 중 같은 학과 다른 해와 맞는 쪽으로 나눴습니다. 경북대 2025·제주대 2026은 영역별 값이 영역마다 따로 낸 70%컷이라 공시 평균을 쓰고 반영비율은 다른 해 차이로 보정했습니다. 서울여대 2024는 2개 영역 평균이라 뺐습니다. 기초생활수급자·사회배려·연세한마음 등 특별전형 표는 일반전형과 섞이지 않게 뺐습니다.</li></ul></div>
+    <div><h3>꼭 알아둘 한계</h3><ul><li>학생부종합은 서류·면접이 핵심이라 판정하지 않고, 입결 대비 위치만 보여줍니다.</li><li>‘과목별 등급’으로 넣으면 학과마다 그 대학 반영 교과(국영수사, 국영수과, 국영수사과한, 전 과목 등)만 골라 학점 가중 평균으로 판정합니다. 계열은 학과 이름으로 추정하고, 학년별 비율·진로선택 환산·상위 N과목 같은 세부 방법은 아직 반영하지 않았습니다. 반영 교과는 각 대학 입결 자료의 산출 기준과 2027 모집요강(2026과 같음)으로 정했고, 2028학년도에 바뀌는 점은 학과를 펼치면 나옵니다.</li><li>수능최저는 2027학년도(현 고3) 기준입니다. 예비 고2가 치를 2029학년도 기준은 아직 발표 전이고, 2028 수능부터 탐구가 통합사회·통합과학으로 바뀌어 기준이 달라질 수 있습니다.</li><li>최저가 있는 전형은 최저를 못 맞춘 지원자가 빠져서 합격선(내신)이 낮게 나옵니다. 최저를 맞출 자신이 없으면 그 전형의 판정은 실제보다 좋게 보입니다.</li><li>최저 판정은 국어·수학·영어·탐구·한국사 등급만 봅니다. 수학 선택과목(미적분·기하) 지정, 과탐 필수 같은 조건은 문구로만 보여주니 펼쳐서 확인하세요. 계열(인문·자연)은 학과 이름으로 추정합니다.</li><li>각 대학이 2028학년도 반영방법을 발표하면 환산을 고칩니다.</li></ul></div>
+    <div><h3>자료 출처와 빠진 자료</h3><ul><li>기본은 각 대학 입학처 입시결과. 대학 자료에 70%컷이 없으면 대학어디가(대교협)가 공시한 최종등록자 학생부등급 70%·50%컷으로 채움: 동국대 2026, 한양대 2024·2025, 숙명여대·성신여대·서울시립대·서울여대·동덕여대·경상국립대·전남대·부산대 각 연도, 광운대·인하대·연세대 2024, 강원대 2025·2026. 대학 자료와 대학어디가를 둘 다 가진 1,555행 중 82%가 0.01등급 안으로 일치</li><li>대학 자료가 아예 없던 성균관대 2024·2025, 연세대 2024 학종·2025, 경북대 2024, 강원대 2024·강릉원주 2024·2025는 대학어디가 표를 옮겨 적음. 옛 강릉원주대 전형(해람교과 등)은 통합 후 강원대 강릉·원주캠퍼스의 같은 성격 전형에 이어 붙임</li><li>중앙대 2024: 대학·대학어디가 모두 공개 안 함</li><li>한국외대 교과: 등급 대신 환산점수만 공개</li><li>동국대 교과 2024·2025: 평균만 공개(70%컷 없음, 평균으로 추정)</li><li>한양대 2026: 대학어디가 미게시(대학 자료 평균으로 추정)</li><li>강원대 삼척 2025: 대학어디가 미게시(대학 자료 75%컷으로 추정)</li><li>3명 이하 모집단위 등은 대학이 등급을 공개하지 않음</li><li>수능최저: 대학어디가 ‘2027학년도 전형별 주요사항’을 기본으로, 세부 기준이 빠진 대학은 각 대학 2027 수시 모집요강에서 옮김(중앙대·한양대·한국외대·지방 국립대 일부는 요강 사본 파일 기준). 학과를 펼치면 기준 문구와 출처가 나옵니다. ‘최저 없음(언급 없음)’은 대학어디가 요약에 최저 이야기가 아예 없는 전형입니다</li></ul></div>
+  </div>
+  <p class="load" style="margin-top:18px">자료: 각 대학 입학처 공개 입시결과와 대학어디가. 학과를 펼치면 원본 파일과 쪽 번호가 나옵니다. <span id="built"></span></p>
+</div></section>
+
+<script src="engine.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const BAND = ['안정','적정','소신','상향','위험'];
+const BC = ['--b0','--b1','--b2','--b3','--b4'];
+const MET = ['cut70','75%','80%','cut50','avg','avg_admit'];
+const MLAB = {cut70:'70%컷','75%':'75%컷','80%':'80%컷',cut50:'50%컷',avg:'평균',avg_admit:'합격자평균'};
+const YRS = ['2024','2025','2026'];
+let D = null, SER = [], JSER = [], U = {}, UORD = [];
+let st = {mode:5, g:1.8, type:'교과', uni:'', q:'', sort:'z', bands:[1,1,1,1,1], show:120, mf:'', sat:{}, js:{}, im:'a', subj:null};
+try { Object.assign(st, JSON.parse(localStorage.getItem('jb-state') || '{}'), {show:120}); } catch (e) {}
+const save = () => { try { localStorage.setItem('jb-state', JSON.stringify({mode:st.mode, g:st.g, type:st.type, sat:st.sat, js:st.js, im:st.im, subj:st.subj})); } catch (e) {} };
+const short = n => ({'한국외국어대학교':'한국외대','경상국립대학교':'경상국립대','서울시립대학교':'서울시립대'}[n] || n.replace('대학교','대'));
+const f2 = x => x == null ? '–' : x.toFixed(2);
+
+// ---- 과목별 내신: 교과군 K국어 M수학 E영어 S사회 C과학 H한국사 O기타
+const GRP = [['K','국어'],['M','수학'],['E','영어'],['S','사회'],['C','과학'],['H','한국사'],['O','기타']];
+const GNAME = Object.fromEntries(GRP);
+// 2022 개정 고1 공통과목 (학점). 2학년 과목은 '+ 과목'으로 추가
+// 2022 개정 교육과정 과목 목록 (석차등급이 나오는 과목만). [교과, 구분, 과목들, 기본 학점]
+// 과학탐구실험·사회/과학 융합선택·예체능·교양은 성취도(A~E)만 나와 등급 계산에서 빠짐
+const CAT = [
+  ['K','공통',['공통국어1','공통국어2'],4], ['K','일반선택',['화법과 언어','독서와 작문','문학'],4],
+  ['K','진로선택',['주제 탐구 독서','문학과 영상','직무 의사소통'],4], ['K','융합선택',['독서 토론과 글쓰기','매체 의사소통','언어생활 탐구'],4],
+  ['M','공통',['공통수학1','공통수학2','기본수학1','기본수학2'],4], ['M','일반선택',['대수','미적분Ⅰ','확률과 통계'],4],
+  ['M','진로선택',['기하','미적분Ⅱ','경제 수학','인공지능 수학','직무 수학'],4], ['M','융합선택',['수학과 문화','실용 통계','수학과제 탐구'],4],
+  ['E','공통',['공통영어1','공통영어2','기본영어1','기본영어2'],4], ['E','일반선택',['영어Ⅰ','영어Ⅱ','영어 독해와 작문'],4],
+  ['E','진로선택',['영미 문학 읽기','영어 발표와 토론','심화 영어','심화 영어 독해와 작문','직무 영어'],4], ['E','융합선택',['실생활 영어 회화','미디어 영어','세계 문화와 영어'],4],
+  ['H','공통',['한국사1','한국사2'],3],
+  ['S','공통',['통합사회1','통합사회2'],4], ['S','일반선택',['세계시민과 지리','사회와 문화','세계사','현대사회와 윤리'],4],
+  ['S','진로선택',['한국지리 탐구','도시의 미래 탐구','동아시아 역사 기행','정치','법과 사회','경제','윤리와 사상','인문학과 윤리','국제 관계의 이해'],4],
+  ['C','공통',['통합과학1','통합과학2'],4], ['C','일반선택',['물리학','화학','생명과학','지구과학'],4],
+  ['C','진로선택',['역학과 에너지','전자기와 양자','물질과 에너지','화학 반응의 세계','세포와 물질대사','생물의 유전','지구시스템과학','행성우주과학'],4],
+  ['O','일반선택',['정보','기술·가정','한문','일본어','중국어','독일어','프랑스어','스페인어'],4], ['O','진로선택',['인공지능 기초','데이터 과학','소프트웨어와 생활','로봇과 공학세계'],4],
+];
+const CATF = CAT.flatMap(([g, k, ns, c]) => ns.map(n => ({g, k, n, c})));
+const SEMS = [['1-1','1학년 1학기'],['1-2','1학년 2학기'],['2-1','2학년 1학기'],['2-2','2학년 2학기'],['3-1','3학년 1학기'],['avg','학생관리에서 넘겨받은 교과 평균']];
+// 1학년은 공통과목이 거의 같아서 미리 넣어 둠. 학교마다 다르면 지우거나 바꾸면 됨
+const SUBJ0 = [['1-1',['공통국어1','공통수학1','공통영어1','한국사1','통합사회1','통합과학1']],['1-2',['공통국어2','공통수학2','공통영어2','한국사2','통합사회2','통합과학2']]]
+  .flatMap(([sem, ns]) => ns.map(n => { const c = CATF.find(x => x.n === n); return {sem, g:c.g, n, c:c.c, v:null}; }));
+if (!Array.isArray(st.subj)) st.subj = SUBJ0.map(r => ({...r}));
+// 예전 저장본(학기 없음) → 이름 끝 숫자로 학기 추정
+for (const r of st.subj) if (!r.sem) r.sem = /2$/.test(r.n) ? '1-2' : /평균$/.test(r.n) ? 'avg' : '1-1';
+// 대학별 교과전형 성적 산출 교과 (입결 자료의 '반영' 표기 기준). [인문, 자연, 의약] · 표기가 없는 대학은 국영수사과한으로 계산
+const ALLG = 'KMESCHO', DEF = 'KMESCH';
+const HN = (h, n, m) => ({hum:h, nat:n || h, med:m || n || h});
+const RULE = {
+  ajou:HN('KMESC'), cau:HN('KMESC'), cnu:HN(ALLG), dongduk:HN('KMES','KMEC'), dongguk:HN(ALLG), duksung:HN('KMESC'),
+  ewha:HN('KMESCH'), gachon:HN('KMES','KMEC'), hanyang:HN('KMESCH'), hongik:HN('KMES','KMEC'), hufs:HN('KMESCH'),
+  inha:HN('KMES','KMEC'), jbnu:HN('KMES','KMEC'), jejunu:HN('KMES','KMEC'), khu:HN('KMESCH'), konkuk:HN('KMESCH'),
+  kookmin:HN('KMES','KMEC'), kw:HN('KMES','KMEC'), pnu:HN('KMESCH'), sogang:HN(ALLG), sookmyung:HN('KMESC'),
+  ssu:HN('KMESH','KMEC'), swu:HN('KMESC'), uos:HN(ALLG),
+  // 아래는 2027 모집요강·시행계획에서 확인 (2026과 같음)
+  yonsei:HN('KMESCH'), korea:HN(ALLG), skku:HN('KMESCH'), chungbuk:HN('KMESCH'), gnu:HN('KMESCH'), jnu:HN('KMESCH'),
+  kangwon:HN('KMESCH'), knu:HN('KMESCH'),
+  inu:HN({K:30, M:20, E:30, SH:20}, {K:20, M:30, E:30, C:20}),
+  kyonggi:{...HN('KMESHu', 'KMECHu'), ov:[[/학교장추천/, ALLG]]},   // u = 통합사회·통합과학은 계열 상관없이 반영 · 학교장추천은 전 교과
+  sejong:{...HN('KMES', 'KMEC'), ov:[[/자유전공/, 'KME']]},
+  sungshin:{...HN('KMESH', 'KMEC'), ov:[[/자유전공/, 'KMESCH']]},
+};
+// 2028학년도(5등급제)에 바뀌는 점 · 확인한 대학만
+const RNOTE = {
+  yonsei:'2028부터 공통·일반·진로선택 전 과목(등급 70%+성취도 30%)', korea:'2028부터 교과 80%+서류 20%',
+  skku:'2028부터 공통(전 교과) 35+선택(전 교과) 35+정성 30', chungbuk:'2028부터 석차등급+성취도 합산',
+  gnu:'2028부터 등급 80%+성취도 20%', inu:'2028부터 지역균형이 교과성적우수자로 통합(비율 같음)',
+  jnu:'2028부터 한국사 제외, 진로·융합선택 상위 3과목', kangwon:'강릉·원주캠퍼스는 교과별 상위 과목만 반영(여기선 전 과목으로 계산) · 2028 춘천: 한국사 제외, 등급 80%+성취도 20%',
+  knu:'2028부터 석차등급 있는 진로선택도 반영', kyonggi:'2028부터 인문 국수영사 / 자연 국수영사과',
+  sejong:'2028부터 교과별 비율(인문 국35 수15 영35 사15, 자연 국15 수35 영25 과25)', sungshin:'2028부터 공통 전 과목+선택 상위 10과목',
+};
+const MED_RE = /의예|의학과|의학부|치의|한의|약학|약대|수의/;
+const NAT_RE = /공학|공과|과학|수학|물리|화학|생명|생물|컴퓨터|소프트웨어|SW|AI|인공지능|전자|전기|기계|건축|토목|건설|환경|에너지|신소재|재료|반도체|정보|통계|데이터|산업|간호|보건|식품|영양|농|원예|산림|축산|동물|해양|지구|천문|대기|바이오|의공|의생명|임상|방사선|물리치료|작업치료|치위생|약|자연|이과|화공|고분자|나노|로봇|모빌리티|자동차|항공|우주|조선|기술|시스템|스마트|융합공|건강|스포츠과학|체육|수의/;
+const fieldOf = n => MED_RE.test(n) ? 'med' : NAT_RE.test(n) ? 'nat' : 'hum';
+const FLAB = {hum:'인문', nat:'자연', med:'의약'};
+function ruleOf(s) {
+  const r = RULE[s.u], f = fieldOf(s.n), o = r && r.ov && r.ov.find(([re]) => re.test(s.n + ' ' + s.j));
+  return {set: o ? o[1] : r ? r[f] : DEF, f, known: !!r, split: !o && !!r && JSON.stringify(r.hum) !== JSON.stringify(r.nat), note: RNOTE[s.u] || ''};
+}
+const gl = c => GNAME[c][0];
+const setLabel = set => typeof set === 'object'
+  ? Object.entries(set).map(([g, w]) => g.split('').map(gl).join('') + w).join(' ')
+  : set === ALLG ? '전 과목' : set.replace('u', '').split('').map(gl).join('') + (set.includes('u') ? '+통합사회·과학' : '');
+const UNI_RE = /^통합(사회|과학)/;
+// 반영 교과 학점 가중 평균 (입력한 등급제 그대로)
+function subjAvg(set) {
+  if (typeof set === 'object') {   // 교과별 반영 비율: 교과(군) 평균을 비율로 가중. 성적 없는 교과는 빼고 나머지 비율로
+    let w = 0, t = 0;
+    for (const [g, p] of Object.entries(set)) { const v = subjAvg(g); if (v != null) { w += p; t += p * v; } }
+    return w ? t / w : null;
+  }
+  let w = 0, t = 0;
+  for (const r of st.subj) if (r.v != null && (set.includes(r.g) || (set.includes('u') && UNI_RE.test(r.n)))) { const c = r.c > 0 ? r.c : 1; w += c; t += c * r.v; }
+  return w ? t / w : null;
+}
+const setKey = set => typeof set === 'object' ? JSON.stringify(set) : set;
+const SUBJ = () => st.im === 's' && st.type !== '정시';
+const toS = g => g == null ? null : st.mode === 9 ? {g9: g, lo: g, hi: g, g5: g} : {...Engine.g5to9(g), g5: g};
+const cacheS = {};
+// 대표값: 과목별이면 국영수사과한 평균 (없으면 입력된 전 과목)
+function student() {
+  if (SUBJ()) return toS(subjAvg(DEF) ?? subjAvg(ALLG));
+  if (st.mode === 9) return {g9: st.g, lo: st.g, hi: st.g, g5: st.g};
+  return {...Engine.g5to9(st.g), g5: st.g};
+}
+// 학과별: 그 대학 반영 교과로 다시 계산
+function stuFor(s) {
+  if (!SUBJ()) return student();
+  const set = ruleOf(s).set, k = setKey(set);
+  return cacheS[k] !== undefined ? cacheS[k] : (cacheS[k] = toS(subjAvg(set)));
+}
+// 정시: 국·수·탐(두 과목 평균) 백분위 평균. 세 영역이 다 있어야 계산
+function jstudent() {
+  const j = st.js, t = [j.t1, j.t2].filter(v => v != null);
+  if (j.k == null || j.m == null || !t.length) return null;
+  const tt = t.reduce((a, b) => a + b, 0) / t.length;
+  return {avg: (j.k + j.m + tt) / 3, k: j.k, m: j.m, t: tt, tmax: Math.max(...t), e: j.e || null};
+}
+const JS = () => st.type === '정시';
+// 학과 반영비율로 가중한 학생 백분위 (반영비율이 없으면 단순 평균)
+function jscore(s, js) {
+  if (!js) return null;
+  if (!s.wOn) return js.avg;
+  const w = s.w;
+  const t = w.tN === 1 ? js.tmax : js.t;   // 탐구 1과목(상위) 반영 대학
+  return Math.max(...w.alts.filter(a => a[0] + a[1] + a[2]).map(a => (js.k * a[0] + js.m * a[1] + t * a[2]) / (a[0] + a[1] + a[2])));
+}
+const POOL = () => JS() ? JSER : SER.filter(s => s.t === st.type);
+const f1 = x => x == null ? '–' : (+x).toFixed(1);
+function bandIdx(z) { return z <= -1 ? 0 : z <= 0 ? 1 : z <= 1 ? 2 : z <= 2 ? 3 : 4; }
+
+async function load() {
+  if (window.__D) { D = window.__D; window.__D = null; }   // 구글 웹앱판: 자료가 페이지 안에 들어 있음
+  else {
+  const r = await fetch('data/d.json');
+  const rd = r.body.getReader(); let got = 0; const parts = [];
+  for (;;) { const {done, value} = await rd.read(); if (done) break; parts.push(value); got += value.length; $('load').textContent = `입시결과 자료를 불러오는 중… ${(got/1048576).toFixed(1)} MB`; }
+  const buf = new Uint8Array(got); let o = 0; for (const p of parts) { buf.set(p, o); o += p.length; }
+  D = JSON.parse(new TextDecoder().decode(buf));
+  }
+  const S = i => i >= 0 ? D.S[i] : null;
+  for (const a of D.s) {
+    const y = {};
+    for (const k in a[5]) { const v = a[5][k]; y[k] = {ref:v[0], m:MET[v[1]], raw:v[2], q:v[3], comp:v[4], fill:v[5], c50:v[6], c70:v[7], avg:v[8], oth:S(v[9]), gb:S(v[10]), note:S(v[11]), src:v[12], pg:v[13]}; }
+    const mq = D.m[a[6]];
+    const s = {u:a[0], t:a[1], j:S(a[2]) || '', c:S(a[3]), n:a[4], y, mq:{st:mq[0], t:mq[1], r:mq[2], src:mq[3]}};
+    s.est = Engine.estimate(s, s.t);
+    s.key = (s.n + ' ' + s.j + ' ' + (s.c || '')).toLowerCase();
+    SER.push(s);
+  }
+  for (const a of D.jg || []) {
+    const y = {};
+    for (const k in a[4]) { const v = a[4][k]; y[k] = {avg:v[0], k:v[1], m:v[2], t:v[3], e:v[4], g:S(v[5]), src:v[6], wa:v[7], wfix:v[8]}; }
+    const last = Object.keys(y).sort().pop();
+    const w = a[5] ? {k:a[5][0], m:a[5][1], t:a[5][2], e:a[5][3], h:a[5][4], label:S(a[5][5]), eMode:S(a[5][6]), pick:S(a[5][7]), alts:a[5][8], src:S(a[5][9]), tN:a[5][10]} : null;
+    const s = {u:a[0], c:S(a[1]), tr:S(a[2]), n:a[3], t:'정시', y, g:y[last].g, eLast:y[last].e, w};
+    s.j = s.tr + (s.g ? ` · ${s.g}군` : '');
+    s.wOn = !!(w && Object.values(y).some(v => v.wa != null));
+    s.est = s.wOn ? Engine.estimateJ(s, null, null, 'wa') : Engine.estimateJ(s);
+    s.key = (s.n + ' ' + s.j + ' ' + (s.c || '') + ' 정시').toLowerCase();
+    JSER.push(s);
+  }
+  U = D.univ;
+  $('fu').insertAdjacentHTML('beforeend', Object.keys(U).map(k => `<option value="${esc(k)}">${esc(U[k].name)}</option>`).join(''));
+  $('built').textContent = `자료 정리일 ${D.built}.`;
+  const o2 = D.offsets;
+  $('offs').textContent = `측정한 보정값(교과): 70%컷 = 평균 ${o2['교과'].avg >= 0 ? '+' : ''}${o2['교과'].avg}, = 50%컷 ${o2['교과'].cut50 >= 0 ? '+' : ''}${o2['교과'].cut50}등급.`;
+  $('conv').textContent = '예) ' + [1.0, 1.5, 2.0, 2.5, 3.0].map(g => { const c = Engine.g5to9(g); return `5등급 ${g.toFixed(1)} → 9등급 ${c.g9.toFixed(2)}`; }).join(', ');
+  $('load').hidden = true;
+  render();
+}
+
+// ---- 수능최저 판정: 1 충족, 0 미충족, null 판단 불가
+const AREA = {k:'k', m:'m', e:'e', t:'t'};
+function satVal(a, tm) {
+  const g = st.sat;
+  if (a !== 't') return g[a] || null;
+  const t = [g.t1, g.t2].filter(Boolean);
+  if (!t.length) return null;
+  if (tm === '2') return t.length === 2 ? (t[0] + t[1]) / 2 : null;
+  return Math.min(...t);
+}
+function combos(arr, n) { if (!n) return [[]]; const out = []; arr.forEach((x, i) => combos(arr.slice(i + 1), n - 1).forEach(c => out.push([x, ...c]))); return out; }
+function altOk(A) {
+  const g = st.sat;
+  if (A.e != null) { if (!g.e) return null; if (g.e > A.e) return 0; }
+  if (A.h != null) { if (!g.h) return null; if (g.h > A.h) return 0; }
+  const areas = A.f.split('');
+  const v = {}; let miss = false;
+  for (const a of areas) { v[a] = satVal(a, A.tm); if (v[a] == null) miss = true; }
+  let best = 0;
+  for (const c of combos(areas, A.n)) {
+    if (A.req && ![...A.req].every(x => c.includes(x))) continue;
+    if (A.any && ![...A.any].some(x => c.includes(x))) continue;
+    if (c.some(a => v[a] == null)) continue;
+    const sum = c.reduce((p, a) => p + v[a], 0);
+    if ((A.s == null || sum <= A.s + 1e-9) && (A.each == null || c.every(a => v[a] <= A.each))) { best = 1; break; }
+  }
+  return best ? 1 : (miss ? null : 0);
+}
+function mcheck(s) {
+  const q = s.mq;
+  if (q.st === 0) return 1;
+  if (q.st !== 1 || !q.r) return null;
+  if (!Object.values(st.sat).some(Boolean)) return null;
+  let unk = false;
+  for (const A of q.r) { const r = altOk(A); if (r === 1) return 1; if (r == null) unk = true; }
+  return unk ? null : 0;
+}
+const hasSat = () => Object.values(st.sat).some(Boolean);
+function mtag(s) {
+  const q = s.mq;
+  if (q.st === 0) return '<span class="mq">최저 없음</span>';
+  if (q.st === 2) return '<span class="mq">최저 확인 안 됨</span>';
+  if (!hasSat()) return '<span class="mq y">최저 있음</span>';
+  const c = mcheck(s);
+  return c === 1 ? '<span class="mq ok">최저 충족</span>' : c === 0 ? '<span class="mq no">최저 미충족</span>' : '<span class="mq y">최저 있음·직접 확인</span>';
+}
+
+function judgeAll() {
+  if (JS()) {
+    const js = jstudent();
+    for (const s of JSER) {
+      if (!s.est || !js) { s.z = null; s.b = null; continue; }
+      s.sc = jscore(s, js);
+      s.z = (s.est.center - s.sc) / s.est.sigma;   // 백분위는 높을수록 좋음 → 학생이 높으면 z<0
+      s.b = bandIdx(s.z); s.bLo = s.bHi = s.b;
+    }
+    return js;
+  }
+  for (const k in cacheS) delete cacheS[k];
+  const sd = student();
+  for (const s of SER) {
+    const sdS = s.est && stuFor(s);
+    if (!s.est || !sdS) { s.z = null; s.b = null; continue; }
+    s.sd = sdS;
+    s.z = (sdS.g9 - s.est.center) / s.est.sigma;
+    s.b = bandIdx(s.z);
+    s.bLo = bandIdx((sdS.lo - s.est.center) / s.est.sigma);
+    s.bHi = bandIdx((sdS.hi - s.est.center) / s.est.sigma);
+  }
+  return sd;
+}
+
+function render() {
+  syncInputs();
+  if (!D) return;
+  const sd = judgeAll();
+  if (JS()) {
+    $('big').firstChild.textContent = sd ? sd.avg.toFixed(1) : '–';
+    $('bigsub').textContent = sd ? '국·수·탐 평균 백분위' : '백분위를 넣으세요';
+    $('ctitle').textContent = '대학별 정시 학과 합격선(백분위)과 내 위치';
+    $('ltitle').textContent = '학과별 정시 판정';
+    $('legend').innerHTML = BAND.map((b, i) => `<span><i style="background:var(${BC[i]})"></i>${b}</span>`).join('') + '<span><i style="background:var(--pen);border-radius:0;width:3px;height:12px"></i>내 성적</span>';
+    draw(); list(); return;
+  }
+  if (!sd) {
+    $('big').firstChild.textContent = '–'; $('bigsub').textContent = '과목 등급을 넣으세요';
+    $('svg').innerHTML = ''; $('tally').innerHTML = '<span class="load">아래 과목별 표에 등급을 넣으면 학과마다 그 대학 반영 교과로 평균을 내서 판정합니다.</span>'; $('list').innerHTML = ''; $('more').hidden = true; return;
+  }
+  $('big').firstChild.textContent = sd.g9.toFixed(2);
+  $('bigsub').textContent = (SUBJ() ? `국영수사과한 ${sd.g5.toFixed(2)}${st.mode === 5 ? '등급(5)' : ''} · ` : '') + (st.mode === 5 ? `9등급 환산 (범위 ${sd.lo.toFixed(2)}~${sd.hi.toFixed(2)})` : '9등급 그대로 비교');
+  const K = st.type === '교과';
+  $('ctitle').textContent = K ? '대학별 교과전형 학과 합격선과 내 위치' : '대학별 종합전형 학과 입결과 내 위치';
+  $('ltitle').textContent = K ? '학과별 판정' : '학과별 입결 대비 위치 (판정 없음)';
+  $('legend').innerHTML = K
+    ? BAND.map((b, i) => `<span><i style="background:var(${BC[i]})"></i>${b}</span>`).join('') + '<span><i style="background:var(--pen);border-radius:0;width:3px;height:12px"></i>내 성적</span>'
+    : '<span><i style="background:var(--bx)"></i>학과 70%컷 추정</span><span><i style="background:var(--pen);border-radius:0;width:3px;height:12px"></i>내 성적</span>';
+  draw(); list();
+}
+
+function syncInputs() {
+  const max = st.mode === 5 ? 5 : 9;
+  for (const el of [$('g'), $('gr')]) { el.max = max; }
+  if (document.activeElement !== $('g')) $('g').value = st.g.toFixed(2);
+  $('gr').value = st.g;
+  $('m5').setAttribute('aria-pressed', st.mode === 5); $('m9').setAttribute('aria-pressed', st.mode === 9);
+  $('tK').setAttribute('aria-pressed', st.type === '교과'); $('tJ').setAttribute('aria-pressed', st.type === '종합'); $('tS').setAttribute('aria-pressed', JS());
+  $('sat').hidden = JS(); $('susi2').hidden = JS(); $('jin').hidden = !JS(); $('fm').hidden = JS();
+  $('iA').setAttribute('aria-pressed', st.im !== 's'); $('iS').setAttribute('aria-pressed', st.im === 's');
+  $('susi1').hidden = JS(); $('gr').hidden = JS() || SUBJ();
+  $('g').hidden = document.querySelector('label[for=g]').hidden = SUBJ();
+  $('sjw').hidden = !SUBJ();
+  if (SUBJ() && !$('sjw').innerHTML) sjDraw();
+  if (SUBJ()) sjSum();
+}
+
+// ---- 배치표 그림
+const svg = $('svg');
+function draw() {
+  if (!D) return;
+  const J = JS(), sd = J ? jstudent() : student(), K = st.type !== '종합';
+  if (!J && !sd) { svg.innerHTML = ''; return; }
+  const by = {};
+  for (const s of POOL()) if (s.est) (by[s.u] = by[s.u] || []).push(s);
+  UORD = Object.keys(by).sort((a, b) => J ? med(by[b]) - med(by[a]) : med(by[a]) - med(by[b]));
+  const W = svg.clientWidth, narrow = W < 520;
+  const rowH = narrow ? 15 : 15, top = 26, L = narrow ? 70 : 110, R = 14;
+  const H = top + UORD.length * rowH + 10;
+  $('fig').style.setProperty('--h', H + 'px');
+  const lo = J ? 100 : 1, hi = J ? 45 : 6.5, x = v => L + (J ? (lo - Math.min(Math.max(v, hi), lo)) : (Math.min(Math.max(v, lo), hi) - lo)) / Math.abs(hi - lo) * (W - L - R);
+  let h = '';
+  if (J) for (let t = 100; t >= 50; t -= (narrow ? 10 : 5)) h += `<line x1="${x(t)}" x2="${x(t)}" y1="${top - 6}" y2="${H - 6}" stroke="var(--line)"/><text x="${x(t)}" y="${top - 10}" text-anchor="middle" style="fill:var(--mute)">${t % 10 === 0 ? t : ''}</text>`;
+  else for (let t = 1; t <= 6; t += (narrow ? 1 : 0.5)) h += `<line x1="${x(t)}" x2="${x(t)}" y1="${top - 6}" y2="${H - 6}" stroke="var(--line)"/><text x="${x(t)}" y="${top - 10}" text-anchor="middle" style="fill:var(--mute)">${Number.isInteger(t) ? t + '등급' : ''}</text>`;
+  if (!J) h += `<rect x="${x(sd.lo)}" y="${top - 4}" width="${Math.max(2, x(sd.hi) - x(sd.lo))}" height="${H - top - 2}" fill="var(--pen)" opacity=".1"/>`;
+  UORD.forEach((u, i) => {
+    const y = top + i * rowH + rowH / 2;
+    if (i % 2 === 0) h += `<rect x="0" y="${y - rowH / 2}" width="${W}" height="${rowH}" fill="var(--panel)" opacity=".6"/>`;
+    h += `<text class="lab" data-u="${esc(u)}" x="${L - 8}" y="${y + 4.5}" text-anchor="end">${esc(short(U[u].name))}</text>`;
+    for (const s of by[u]) h += `<circle class="dot" cx="${x(J && sd && s.sc != null ? s.est.center - (s.sc - sd.avg) : !J && SUBJ() && s.sd ? s.est.center - (s.sd.g9 - sd.g9) : s.est.center).toFixed(1)}" cy="${y}" r="3.2" fill="var(${K && s.b != null ? BC[s.b] : '--bx'})" fill-opacity=".55"/>`;
+  });
+  const sx = J ? (sd && sd.avg) : sd.g9;
+  if (sx != null) h += `<line x1="${x(sx)}" x2="${x(sx)}" y1="${top - 4}" y2="${H - 4}" stroke="var(--pen)" stroke-width="2.5"/>`;
+  svg.innerHTML = h;
+}
+function med(a) { const v = a.map(s => s.est.center).sort((p, q) => p - q); return v[v.length >> 1]; }
+svg.addEventListener('click', e => { const u = e.target.dataset && e.target.dataset.u; if (u) { st.uni = u; $('fu').value = u; st.show = 120; list(); $('ltitle').scrollIntoView({behavior: 'smooth'}); } });
+const ro = new ResizeObserver(() => draw()); ro.observe(svg);
+
+// ---- 목록
+function list() {
+  const J = JS(), K = st.type !== '종합', q = st.q.trim().toLowerCase();
+  let a = POOL().filter(s => (!st.uni || s.u === st.uni) && (!q || s.key.includes(q) || U[s.u].name.includes(q))
+    && (J || !st.mf || (st.mf === 'n' ? s.mq.st === 0 : st.mf === 'y' ? s.mq.st === 1 : mcheck(s) === 1)));
+  const cnt = [0, 0, 0, 0, 0]; let none = 0;
+  const noStu = J && !jstudent();
+  for (const s of a) s.est && s.b != null ? cnt[s.b]++ : none++;
+  $('tally').innerHTML = noStu ? `<span class="load">정시 학과 ${a.length.toLocaleString()}개. 위에 수능(모의고사) 백분위를 넣으면 판정합니다. 지금은 합격선 높은 순으로 보여줍니다.</span>` : K
+    ? BAND.map((b, i) => `<button type="button" data-b="${i}" aria-pressed="${!!st.bands[i]}" style="border-top:4px solid var(${BC[i]})"><b>${cnt[i].toLocaleString()}</b><span>${b}</span></button>`).join('') + (none ? `<span class="load" style="align-self:center">등급 자료 없는 학과 ${none}개 제외</span>` : '')
+    : `<span class="load">학과 ${(a.length - none).toLocaleString()}개. 학생부종합은 서류·면접 평가라 등급만으로 판정하지 않습니다.</span>`;
+  a = a.filter(s => s.est && (noStu || (s.z != null && (!K || st.bands[s.b]))));
+  const U2 = Object.keys(U), sg = J ? -1 : 1;
+  a.sort(st.sort === 'c' || noStu ? (p, r) => sg * (p.est.center - r.est.center) : st.sort === 'u' ? (p, r) => U2.indexOf(p.u) - U2.indexOf(r.u) || sg * (p.est.center - r.est.center) : (p, r) => p.z - r.z);
+  if (st.sort === 'z' && K && !noStu) a.sort((p, r) => p.b - r.b || r.z - p.z);
+  const shown = a.slice(0, st.show);
+  $('list').innerHTML = shown.length ? shown.map((s, i) => item(s, i, K)).join('') : '<p class="empty">조건에 맞는 학과가 없습니다. 검색어나 판정 필터를 바꿔 보세요.</p>';
+  $('more').hidden = a.length <= st.show;
+  $('more').textContent = `더 보기 (${(a.length - st.show).toLocaleString()}개 남음)`;
+  CUR = shown;
+}
+let CUR = [];
+function jitem(s, i) {
+  const js = jstudent();
+  const d = js ? s.sc - s.est.center : null;
+  const pos = d == null ? '' : Math.abs(d) < 0.05 ? '합격선과 같음' : `합격선보다 ${Math.abs(d).toFixed(1)}점 ${d > 0 ? '앞' : '뒤'}`;
+  const eng = js && js.e && s.eLast != null && js.e > s.eLast ? ` <span class="mq y">영어 ${s.eLast}등급컷보다 낮음</span>` : '';
+  const ys = YRS.map(y => s.y[y] ? f1(s.wOn ? s.y[y].wa : s.y[y].avg) : '–').join(' · ');
+  const wl = s.wOn ? ` · 반영 국${Math.round(s.w.k)} 수${Math.round(s.w.m)} 탐${Math.round(s.w.t)}${s.w.alts.length > 1 ? '(높은 쪽)' : ''}` : ' · 단순평균';
+  const badge = s.b != null ? `<span class="bd" style="background:var(${BC[s.b]})">${BAND[s.b]}</span>` : '<span class="bd pos">판정 전</span>';
+  return `<div class="it"><button type="button" aria-expanded="false" data-i="${i}">
+    <span class="nm"><b>${esc(short(U[s.u].name))} ${esc(s.n)}</b><div>정시 ${esc(s.j)}${s.c ? ' · ' + esc(s.c) : ''}${wl}${pos ? ' · ' + pos : ''}${eng}</div></span>
+    <span class="cut"><b>${f1(s.est.center)}</b> <span style="color:var(--mute)">±${s.est.sigma.toFixed(1)}</span><div>’24·’25·’26 ${ys}</div></span>
+    ${badge}</button><div class="ev" hidden></div></div>`;
+}
+function jevidence(s) {
+  const rows = YRS.filter(y => s.y[y]).map(y => { const v = s.y[y]; return `<tr><td>${y}</td><td>${v.g ? v.g + '군' : '–'}</td><td>${f1(v.avg)}</td>${s.wOn ? `<td><b>${f1(v.wa)}</b>${v.wfix ? '*' : ''}</td>` : ''}<td>${f1(v.k)}</td><td>${f1(v.m)}</td><td>${f1(v.t)}</td><td>${v.e ?? '–'}</td></tr>`; }).join('');
+  const js = jstudent();
+  const wtxt = s.wOn ? `<p><b>2027학년도 반영비율(${esc(s.w.label)})</b>: 국어 ${s.w.k}%, 수학 ${s.w.m}%, 탐구 ${s.w.t}%${s.w.tN ? '(' + s.w.tN + '과목)' : ''}, 영어 ${s.w.e ? s.w.e + '%' : '가감점'}${s.w.h ? ', 한국사 ' + s.w.h + '%' : ''}${s.w.pick ? ' · ' + esc(s.w.pick) : ''}. 합격선과 내 성적 모두 국·수·탐을 이 비율로 가중 평균해 비교합니다${js ? ` (내 가중 백분위 ${s.sc.toFixed(1)}, 단순 평균 ${js.avg.toFixed(1)})` : ''}. 영어·한국사는 등급 점수라 백분위 비교에서 빼고 영어 70%컷 등급만 따로 표시합니다.${Object.values(s.y).some(v => v.wfix) ? ' *표시 해는 영역별 점수가 공개되지 않아 같은 학과 다른 해의 (가중−단순) 차이로 보정했습니다.' : ''}${s.w.src ? ` 근거: “${esc(s.w.src)}”` : ''}</p>` : '<p>이 학과는 반영비율을 연결하지 못해 국·수·탐 단순 평균으로 비교합니다.</p>';
+  const src = YRS.filter(y => s.y[y] && s.y[y].src >= 0).map(y => { const e = D.src[s.y[y].src]; return e ? `<a href="${esc(e[1])}" target="_blank" rel="noopener">${esc(e[0])}</a>` : ''; }).filter(Boolean);
+  return `<div class="scroll"><table><thead><tr><th>학년도</th><th>모집군</th><th>70%컷 평균 백분위</th>${s.wOn ? '<th>반영비율 가중</th>' : ''}<th>국어</th><th>수학</th><th>탐구</th><th>영어 등급</th></tr></thead><tbody>${rows}</tbody></table></div>
+    ${wtxt}<p>최종등록자 70% 순위 학생의 국어·수학·탐구 백분위와 그 평균입니다(대학어디가 공시). 평균이 없는 해는 세 영역 백분위를 평균했습니다. 추정 70%컷 ${f1(s.est.center)}, 판정 폭 ±${s.est.sigma.toFixed(1)}점 (자료 ${s.est.years.length}개년).</p>
+    <p>대학은 표준점수·변환표준점수와 가산점도 씁니다. 백분위 가중 평균은 그 근사치이므로 최종 지원 전에는 대학 환산점수로 다시 확인하세요.</p>
+    <p>출처: ${[...new Set(src)].join(', ') || '–'}</p>`;
+}
+function item(s, i, K) {
+  if (s.t === '정시') return jitem(s, i);
+  const sdS = stuFor(s); if (!sdS) return '';
+  const d = sdS.g9 - s.est.center;
+  const ru = SUBJ() ? ruleOf(s) : null;
+  const rtag = ru ? ` · 반영 ${setLabel(ru.set)}${ru.split ? '(' + FLAB[ru.f] + ' 추정)' : ''} ${sdS.g5.toFixed(2)}` : '';
+  const pos = Math.abs(d) < 0.05 ? '합격선과 같음' : `합격선보다 ${Math.abs(d).toFixed(2)} ${d < 0 ? '앞' : '뒤'}`;
+  const rng = K && (s.bLo !== s.bHi) ? `<div>범위 ${BAND[s.bLo]}~${BAND[s.bHi]}</div>` : '';
+  const ys = YRS.map(y => s.y[y] && s.y[y].ref != null ? f2(s.y[y].ref) : '–').join(' · ');
+  const badge = K ? `<span class="bd" style="background:var(${BC[s.b]})">${BAND[s.b]}</span>` : `<span class="bd pos">${d < 0 ? '앞' : '뒤'} ${Math.abs(d).toFixed(2)}</span>`;
+  return `<div class="it"><button type="button" aria-expanded="false" data-i="${i}">
+    <span class="nm"><b>${esc(short(U[s.u].name))} ${esc(s.n)}</b><div>${esc(s.j)}${s.c ? ' · ' + esc(s.c) : ''}${rtag} · ${pos} ${mtag(s)}</div>${rng}</span>
+    <span class="cut"><b>${f2(s.est.center)}</b> <span style="color:var(--mute)">±${s.est.sigma.toFixed(2)}</span><div>’24·’25·’26 ${ys}</div></span>
+    ${badge}</button><div class="ev" hidden></div></div>`;
+}
+function evidence(s) {
+  const rows = YRS.filter(y => s.y[y]).map(y => {
+    const v = s.y[y];
+    const pub = [v.c70 != null ? `70%컷 ${f2(v.c70)}` : '', v.c50 != null ? `50%컷 ${f2(v.c50)}` : '', v.avg != null ? `평균 ${f2(v.avg)}` : '', v.oth ? esc(v.oth) : ''].filter(Boolean).join(' / ') || '등급 미공개';
+    const used = v.ref == null ? '–' : v.m === 'cut70' ? f2(v.ref) : `${f2(v.ref)} <span style="color:var(--mute)">(${MLAB[v.m]} ${f2(v.raw)} 보정)</span>`;
+    return `<tr><td>${y}</td><td style="text-align:left;white-space:normal">${pub}</td><td>${used}</td><td>${v.q ?? '–'}</td><td>${v.comp != null ? v.comp + ':1' : '–'}</td><td>${v.fill ?? '–'}</td></tr>`;
+  }).join('');
+  const srcs = new Map();
+  YRS.forEach(y => { const v = s.y[y]; if (v && v.src) v.src.forEach(k => { const e = D.src[k]; if (e) srcs.set(k, {e, pg: v.pg, y}); }); });
+  const notes = [...new Set(YRS.map(y => s.y[y] && (s.y[y].gb ? '반영: ' + s.y[y].gb : null)).filter(Boolean))];
+  const nt = [...new Set(YRS.map(y => s.y[y] && s.y[y].note).filter(Boolean))];
+  return `<div class="scroll"><table><thead><tr><th>학년도</th><th style="text-align:left">공개된 등급</th><th>비교에 쓴 70%컷</th><th>모집</th><th>경쟁률</th><th>충원</th></tr></thead><tbody>${rows}</tbody></table></div>
+    ${(() => { const ru = ruleOf(s), sdS = stuFor(s); return `<p><b>반영 교과</b>: ${setLabel(ru.set)}${ru.split ? ` (이 대학은 계열마다 달라요. 학과 이름으로 ${FLAB[ru.f]}계열로 추정)` : ''}${ru.known ? '' : ' · 반영 교과를 확인하지 못해 국영수사과한으로 계산'}${typeof ru.set === 'object' ? ' (숫자는 교과별 반영 비율 %)' : ''}.${SUBJ() && sdS ? ` 내 반영 교과 평균 ${sdS.g5.toFixed(2)}${st.mode === 5 ? '등급(5등급제) → 9등급 ' + sdS.g9.toFixed(2) : '등급'}.` : ' 과목별 등급을 넣으면 이 교과만 골라 평균을 냅니다.'} 학년별 비율, 진로선택 환산, 상위 N과목 같은 세부 방법은 반영하지 않았습니다.${ru.note ? ' 참고: ' + esc(ru.note) + '.' : ''}</p>`; })()}
+    <p>추정 70%컷 ${f2(s.est.center)}등급, 판정 폭 ±${s.est.sigma.toFixed(2)} (자료 ${s.est.years.length}개년${s.est.proxy > 0 ? ', 일부 다른 지표로 추정' : ''}). 충원은 대학에 따라 인원 또는 마지막 예비번호입니다.</p>
+    <p><b>수능최저(2027학년도 기준)</b>: ${esc(s.mq.t)}${s.mq.st === 1 && s.mq.r && hasSat() ? ` → ${mcheck(s) === 1 ? '입력한 예상 등급으로 충족' : mcheck(s) === 0 ? '입력한 예상 등급으로는 미충족' : '입력한 등급만으로는 판단 불가'}` : ''}${s.mq.src ? ' · 출처: ' + (s.mq.src === 'adiga' ? `<a href="https://www.adiga.kr/ucp/uvt/uni/univView.do?menuId=PCUVTINF2000" target="_blank" rel="noopener">대학어디가 2027학년도 전형별 주요사항</a>` : /^https?:/.test(s.mq.src) ? `<a href="${esc(s.mq.src)}" target="_blank" rel="noopener">2027 모집요강</a>` : esc(s.mq.src)) : ''}</p>
+    ${notes.length ? `<p>${notes.map(esc).join(' / ')}</p>` : ''}${nt.length ? `<p>비고: ${nt.map(esc).join(' / ')}</p>` : ''}
+    <p>출처: ${[...srcs.values()].map(({e, pg}) => (e[1] ? `<a href="${esc(e[1])}" target="_blank" rel="noopener">${esc(e[0])}</a>` : esc(e[0])) + (pg ? ` (${esc(/^\d+$/.test(String(pg).split(';')[0].trim()) ? String(pg).split(';')[0].trim() + '쪽' : String(pg).split(';')[0].trim() + ' 시트')})` : '')).join(', ') || '–'}</p>`;
+}
+$('list').addEventListener('click', e => {
+  const b = e.target.closest('.it>button'); if (!b) return;
+  const ev = b.nextElementSibling, open = b.getAttribute('aria-expanded') === 'true';
+  if (!open && !ev.innerHTML) { const s = CUR[+b.dataset.i]; ev.innerHTML = s.t === '정시' ? jevidence(s) : evidence(s); }
+  ev.hidden = open; b.setAttribute('aria-expanded', !open);
+});
+$('tally').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const i = +b.dataset.b; st.bands[i] = st.bands[i] ? 0 : 1; st.show = 120; list(); });
+$('more').addEventListener('click', () => { st.show += 120; list(); });
+$('fu').addEventListener('change', e => { st.uni = e.target.value; st.show = 120; list(); });
+$('fq').addEventListener('input', e => { st.q = e.target.value; st.show = 120; list(); });
+$('fs').addEventListener('change', e => { st.sort = e.target.value; list(); });
+$('fm').addEventListener('change', e => { st.mf = e.target.value; st.show = 120; list(); });
+for (const k of ['k','m','e','t1','t2','h']) {
+  const el = $('s_' + k);
+  if (st.sat[k]) el.value = st.sat[k];
+  el.addEventListener('input', () => { const v = parseInt(el.value, 10); if (v >= 1 && v <= 9) st.sat[k] = v; else { delete st.sat[k]; if (el.value) el.value = ''; } save(); st.show = 120; list(); });
+}
+if (hasSat()) $('sat').open = true;
+
+// ---- 입력
+let tm = 0;
+const setG = (v, now) => { const max = st.mode === 5 ? 5 : 9; if (!(v >= 1 && v <= max)) return; st.g = v; save(); clearTimeout(tm); if (now) render(); else tm = setTimeout(render, 60); };
+$('g').addEventListener('input', e => setG(parseFloat(e.target.value)));
+$('g').addEventListener('change', () => syncInputs());
+$('gr').addEventListener('input', e => setG(parseFloat(e.target.value)));
+$('m5').addEventListener('click', () => { if (st.mode === 5) return; st.mode = 5; let b = 1, d = 9; for (let g = 1; g <= 5; g += 0.01) { const e = Math.abs(Engine.g5to9(g).g9 - st.g); if (e < d) { d = e; b = g; } } st.g = Math.round(b * 100) / 100; save(); $('sjw').innerHTML = ''; render(); });
+$('m9').addEventListener('click', () => { if (st.mode === 9) return; st.mode = 9; st.g = Engine.g5to9(st.g).g9; save(); $('sjw').innerHTML = ''; render(); });
+$('iA').addEventListener('click', () => { if (st.im !== 's') return; st.im = 'a'; save(); render(); });
+$('iS').addEventListener('click', () => { if (st.im === 's') return; st.im = 's'; save(); render(); });
+function sjDraw() {
+  const sc = st.mode === 9 ? 9 : 5;
+  const used = new Set(st.subj.map(r => r.n));
+  const opts = sem => `<select class="addsel" data-sem="${sem}" aria-label="${sem} 과목 추가"><option value="">+ 과목 추가…</option>${
+    GRP.map(([g, gn]) => CAT.filter(c => c[0] === g).map(([, k, ns]) => `<optgroup label="${gn} · ${k}">${ns.map(n => `<option value="${esc(n)}"${used.has(n) ? ' disabled' : ''}>${esc(n)}</option>`).join('')}</optgroup>`).join('')).join('')
+  }<optgroup label="목록에 없음"><option value="__custom">직접 입력…</option></optgroup></select>`;
+  const gsel = (r, i) => `<select data-i="${i}" data-f="g" aria-label="${esc(r.n)} 교과">${GRP.map(([g, gn]) => `<option value="${g}"${r.g === g ? ' selected' : ''}>${gn}</option>`).join('')}</select>`;
+  const row = (r, i) => `<tr><td>${CATF.some(x => x.n === r.n) ? `<span>${esc(r.n)}</span>` : `<input data-i="${i}" data-f="n" value="${esc(r.n)}" placeholder="과목 이름" aria-label="과목 이름">`}</td><td>${gsel(r, i)}</td><td><input class="cr" data-i="${i}" data-f="c" inputmode="numeric" value="${r.c ?? ''}" aria-label="${esc(r.n)} 학점"></td><td><input class="gr" data-i="${i}" data-f="v" inputmode="decimal" value="${r.v ?? ''}" placeholder="–" aria-label="${esc(r.n)} 등급"></td><td><button type="button" class="x" data-del="${i}" aria-label="${esc(r.n)} 지우기">×</button></td></tr>`;
+  $('sjw').innerHTML = SEMS.map(([sem, sl]) => {
+    const rows = st.subj.map((r, i) => [r, i]).filter(([r]) => r.sem === sem);
+    if (sem === 'avg' && !rows.length) return '';
+    const filled = rows.filter(([r]) => r.v != null).length;
+    return `<details class="sem" ${rows.length || sem === '1-1' ? 'open' : ''}><summary><b>${sl}</b> <span>${rows.length ? `${rows.length}과목${filled < rows.length ? ` · 등급 ${filled}개 입력` : ''}` : '아직 과목 없음'}</span></summary>
+      ${rows.length ? `<table><thead><tr><th style="text-align:left">과목</th><th>교과</th><th>학점</th><th>등급(1~${sc})</th><th></th></tr></thead><tbody>${rows.map(([r, i]) => row(r, i)).join('')}</tbody></table>` : ''}
+      ${sem === 'avg' ? '' : opts(sem)}</details>`;
+  }).join('') + `<div class="sum" id="sjsum"></div>
+    <p class="load" style="font-size:12px;margin:6px 0 0">성적표를 보고 학기마다 들은 과목을 고르고 석차등급(${sc}등급제)을 넣으세요. 1학년 공통과목은 미리 넣어 뒀어요. 학점은 흔한 값으로 채워지니 성적표와 다르면 고치세요. 과학탐구실험·사회/과학 융합선택·예체능은 등급이 없어 목록에 없어요.</p>`;
+  sjSum();
+}
+function sjSum() {
+  const el = $('sjsum'); if (!el) return;
+  const show = [['국영수사과한', DEF], ['국영수사', 'KMES'], ['국영수과', 'KMEC'], ['전 과목', ALLG]];
+  el.innerHTML = show.map(([l, set]) => { const v = subjAvg(set); return `<span>${l} <b>${v == null ? '–' : v.toFixed(2)}</b></span>`; }).join('');
+}
+$('sjw').addEventListener('input', e => {
+  const el = e.target, i = +el.dataset.i, f = el.dataset.f; if (!f) return;
+  const r = st.subj[i]; if (!r) return;
+  if (f === 'n') r.n = el.value;
+  else if (f === 'g') r.g = el.value;
+  else {
+    const max = f === 'v' ? (st.mode === 9 ? 9 : 5) : 10, v = el.value === '' ? null : parseFloat(el.value);
+    const ok = v == null || (v >= 1 && v <= max);
+    el.classList.toggle('bad', !ok);
+    if (!ok) return;
+    r[f] = v;
+  }
+  const sp = el.closest('details.sem')?.querySelector('summary span');
+  if (sp) { const rows = st.subj.filter(x => x.sem === r.sem), n = rows.filter(x => x.v != null).length; sp.textContent = `${rows.length}과목${n < rows.length ? ` · 등급 ${n}개 입력` : ''}`; }
+  save(); sjSum(); st.show = 120; clearTimeout(tm); tm = setTimeout(render, 120);
+});
+$('sjw').addEventListener('change', e => {
+  const el = e.target; if (!el.classList.contains('addsel') || !el.value) return;
+  const sem = el.dataset.sem, c = CATF.find(x => x.n === el.value);
+  const r = c ? {sem, g:c.g, n:c.n, c:c.c, v:null} : {sem, g:'O', n:'', c:4, v:null};
+  const last = st.subj.map(x => x.sem).lastIndexOf(sem);
+  st.subj.splice(last < 0 ? st.subj.length : last + 1, 0, r);
+  save(); sjDraw(); render();
+  const box = [...$('sjw').querySelectorAll('details.sem')][SEMS.findIndex(x => x[0] === sem)];
+  (c ? box?.querySelectorAll('input.gr') : box?.querySelectorAll('input[data-f="n"]'))?.[c ? box.querySelectorAll('input.gr').length - 1 : 0]?.focus();
+});
+$('sjw').addEventListener('click', e => {
+  const d = e.target.dataset.del; if (d == null) return;
+  st.subj.splice(+d, 1);
+  save(); sjDraw(); render();
+});
+$('tK').addEventListener('click', () => { st.type = '교과'; st.show = 120; save(); render(); });
+$('tJ').addEventListener('click', () => { st.type = '종합'; st.show = 120; save(); render(); });
+$('tS').addEventListener('click', () => { st.type = '정시'; st.show = 120; save(); render(); });
+for (const k of ['k','m','t1','t2','e']) {
+  const el = $('j_' + k);
+  if (st.js[k] != null) el.value = st.js[k];
+  el.addEventListener('input', () => {
+    const v = parseFloat(el.value), ok = k === 'e' ? (v >= 1 && v <= 9 && Number.isInteger(v)) : (v >= 0 && v <= 100);
+    if (ok) st.js[k] = v; else delete st.js[k];
+    save(); st.show = 120; clearTimeout(tm); tm = setTimeout(render, 80);
+  });
+}
+
+// ---- 학생관리에서 넘겨받은 성적 (#mg=…, 이름 없음)
+const GCRED = {K:8, M:8, E:8, S:8, C:8, H:6};   // 고1 교과별 학점 합 (교과 평균을 이 비율로 가중)
+function applyHash(h) {
+  const m = /(?:^|[#&])mg=([A-Za-z0-9_-]+)/.exec(h || ''); if (!m) return false;
+  let p;
+  try { p = JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g, '+').replace(/_/g, '/'))))); } catch (e) { return false; }
+  if (!p || p.v !== 1) return false;
+  const ok = (v, lo, hi) => typeof v === 'number' && v >= lo && v <= hi;
+  st.mode = 5;
+  const sg = p.sg && Object.entries(p.sg).filter(([g, v]) => GCRED[g] && ok(v, 1, 5));
+  if (sg && sg.length) {
+    st.im = 's';
+    st.subj = sg.map(([g, v]) => ({sem:'avg', g, n: GNAME[g] + ' 평균', c: GCRED[g], v}));
+  } else st.im = 'a';
+  if (ok(p.g, 1, 5)) st.g = p.g;
+  if (p.js) {
+    st.js = {};
+    for (const k of ['k','m','t1','t2']) if (ok(p.js[k], 0, 100)) st.js[k] = p.js[k];
+    if (ok(p.js.e, 1, 9)) st.js.e = p.js.e;
+    for (const k of ['k','m','t1','t2','e']) $('j_' + k).value = st.js[k] ?? '';
+  }
+  st.type = sg && sg.length || ok(p.g, 1, 5) ? '교과' : '정시';
+  const from = [p.n, p.mn].filter(Boolean).map(String).map(esc).join(' · ');
+  $('panel').insertAdjacentHTML('afterbegin', `<p class="load" style="font-size:13px;margin:0 0 8px">학생관리에서 넘겨받은 성적${from ? ` (${from})` : ''}으로 계산했어요. 고치면 이 화면에서만 바뀌어요.</p>`);
+  $('sjw').innerHTML = '';
+  return true;
+}
+if (window.google && google.script && google.script.url) google.script.url.getLocation(l => { if (applyHash(l.hash)) render(); });
+else applyHash(location.hash);
+
+syncInputs();
+load().catch(err => { $('load').textContent = '자료를 불러오지 못했습니다. 새로고침해 보세요. (' + err.message + ')'; });
+}
+</script>
+</body>
+</html>
