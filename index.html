@@ -115,6 +115,28 @@ th{color:var(--mute);font-weight:600}
 @media(max-width:820px){.top{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.panel{grid-template-columns:minmax(0,1fr);position:sticky;top:0;z-index:2}.big{font-size:40px}.it>button{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"n b" "c c"}.nm{grid-area:n}.bd{grid-area:b}.cut{grid-area:c;text-align:left}table{font-size:13px}th,td{padding:6px 4px}}
 @media(prefers-reduced-motion:no-preference){.dot{transition:fill .25s}}
+.rpbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 0}
+.rpbar input{font:inherit;min-height:36px;border:1px solid var(--line);border-radius:8px;padding:0 10px;width:11em;background:var(--panel);color:var(--ink)}
+.rpbar button{font:inherit;min-height:36px;border:1px solid var(--ink);border-radius:8px;padding:0 14px;background:var(--ink);color:var(--panel);cursor:pointer}
+.rpbar span{font-size:12px;color:var(--mute)}
+#report{display:none}
+@media print{
+  @page{size:A4;margin:12mm}
+  body>*:not(#report){display:none!important}
+  #report{display:block;color:#000;background:#fff;font-size:9pt;line-height:1.3}
+  #report h1{font-size:15pt;margin:0 0 2mm}
+  #report h2{font-size:10.5pt;margin:3mm 0 1mm;border-bottom:1px solid #000;padding-bottom:1mm}
+  #report .meta{display:flex;justify-content:space-between;font-size:9pt;color:#333}
+  #report table{width:100%;border-collapse:collapse;font-size:8pt;line-height:1.2}
+  #report th,#report td{border:1px solid #999;padding:.5mm 1.2mm;text-align:left;vertical-align:top}
+  #report th{background:#eee}
+  #report td.n{text-align:right;white-space:nowrap}
+  #report .bx{border:1px solid #000;padding:1.5mm 3mm;margin:1.5mm 0}
+  #report .b0{border-left:4mm solid #2e7d32}#report .b1{border-left:4mm solid #1565c0}#report .b2{border-left:4mm solid #ef6c00}#report .b3{border-left:4mm solid #c62828}
+  #report .ft{font-size:7.5pt;color:#333;margin-top:3mm}
+  #report tr{break-inside:avoid}
+  #report table.bt{table-layout:fixed}
+}
 </style>
 </head>
 <body>
@@ -165,6 +187,7 @@ th{color:var(--mute);font-weight:600}
     <select id="fs" aria-label="정렬"><option value="z">판정 순 (같은 판정 안에서는 도전적인 학과 먼저)</option><option value="c">합격선 높은 순</option><option value="u">대학 순</option></select>
     <select id="fm" aria-label="수능최저 조건"><option value="">수능최저: 모두</option><option value="n">최저 없는 전형만</option><option value="y">최저 있는 전형만</option><option value="ok">최저 충족하는 곳만 (예상 등급 기준)</option></select>
   </div>
+  <div class="rpbar"><input id="rpname" placeholder="학생 이름 (인쇄용)" aria-label="리포트에 넣을 학생 이름" autocomplete="off"><label style="font-size:13px"><input type="checkbox" id="rpsp" checked style="width:auto;min-height:0"> 특별전형(농어촌·지역인재·기회균형 등) 빼기</label><button type="button" id="rpbtn">상담 리포트 인쇄 · PDF 저장</button><span>지금 판정 결과(필터 포함)를 A4 한 장으로 뽑습니다. 이름은 저장되지 않아요.</span></div>
   <div class="list" id="list"></div>
   <button type="button" class="more" id="more" hidden>더 보기</button>
 </div></main>
@@ -582,13 +605,14 @@ function list() {
   const U2 = Object.keys(U), sg = J ? -1 : 1;
   a.sort(st.sort === 'c' || noStu ? (p, r) => sg * (p.est.center - r.est.center) : st.sort === 'u' ? (p, r) => U2.indexOf(p.u) - U2.indexOf(r.u) || sg * (p.est.center - r.est.center) : (p, r) => p.z - r.z);
   if (st.sort === 'z' && K && !noStu) a.sort((p, r) => p.b - r.b || r.z - p.z);
+  ALL = a;
   const shown = a.slice(0, st.show);
   $('list').innerHTML = shown.length ? shown.map((s, i) => item(s, i, K)).join('') : '<p class="empty">조건에 맞는 학과가 없습니다. 검색어나 판정 필터를 바꿔 보세요.</p>';
   $('more').hidden = a.length <= st.show;
   $('more').textContent = `더 보기 (${(a.length - st.show).toLocaleString()}개 남음)`;
   CUR = shown;
 }
-let CUR = [];
+let CUR = [], ALL = [];
 function jitem(s, i) {
   const js = jstudent();
   const d = js ? s.sc - s.est.center : null;
@@ -653,6 +677,58 @@ $('list').addEventListener('click', e => {
 });
 $('tally').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const i = +b.dataset.b; st.bands[i] = st.bands[i] ? 0 : 1; st.show = 120; list(); });
 $('more').addEventListener('click', () => { st.show += 120; list(); });
+// ---- 상담 리포트 (A4 한 장, 인쇄/PDF)
+const mtxt = s => { const q = s.mq; if (q.st === 0) return '없음'; if (q.st === 2) return '확인 안 됨'; if (!hasSat()) return '있음'; const c = mcheck(s); return c === 1 ? '충족' : c === 0 ? '미충족' : '있음(확인)'; };
+function rpGrades() {
+  if (JS()) { const j = st.js, js = jstudent(); return `<div class="bx">수능(모의고사) 백분위 — 국어 ${j.k ?? '–'} · 수학 ${j.m ?? '–'} · 사회 ${j.t1 ?? '–'} · 과학 ${j.t2 ?? '–'} · 영어 ${j.e ?? '–'}등급${js ? ` → 국·수·탐 평균 <b>${js.avg.toFixed(1)}</b>` : ''}</div>`; }
+  const sd = student(); if (!sd) return '';
+  let h = `<div class="bx">내신 대표값 <b>${SUBJ() ? '국영수사과한 ' + sd.g5.toFixed(2) + (st.mode === 5 ? '등급(5등급제)' : '등급') + ' · ' : ''}9등급 환산 ${sd.g9.toFixed(2)}</b>${st.mode === 5 ? ` (범위 ${sd.lo.toFixed(2)}~${sd.hi.toFixed(2)})` : ''}`;
+  const sat = st.sat, sl = [['k','국어'],['m','수학'],['e','영어'],['t1','통합사회'],['t2','통합과학'],['h','한국사']].filter(([k]) => sat[k]).map(([k, n]) => n + ' ' + sat[k]).join(' · ');
+  if (sl) h += `<br>수능 예상 등급: ${sl}`;
+  h += '</div>';
+  if (SUBJ()) {
+    const G = [['K','국어'],['M','수학'],['E','영어'],['S','사회'],['C','과학'],['H','한국사'],['O','기타']];
+    const G2 = G.filter(([g]) => st.subj.some(x => x.g === g && x.v != null)); G.length = 0; G.push(...G2);
+    const rows = SEMS.map(([sem, sl]) => { const r = st.subj.filter(x => x.sem === sem && x.v != null); if (!r.length) return '';
+      const cell = g => { const v = credAvg(r.filter(x => x.g === g)); return `<td class="n">${v == null ? '' : v.toFixed(2)}</td>`; };
+      return `<tr><td>${sl.replace('학생관리에서 넘겨받은 ', '')}</td>${G.map(([g]) => cell(g)).join('')}<td class="n"><b>${credAvg(r).toFixed(2)}</b></td><td class="n">${r.length}</td></tr>`; }).join('');
+    if (rows) h += `<table><thead><tr><th>학기</th>${G.map(([, n]) => `<th>${n}</th>`).join('')}<th>전체</th><th>과목 수</th></tr></thead><tbody>${rows}</tbody></table>`;
+  }
+  return h;
+}
+function rpRows(arr, J) {
+  return `<table class="bt"><colgroup><col style="width:${J ? 36 : 31}%"><col style="width:${J ? 24 : 23}%"><col style="width:${J ? 13 : 14}%"><col style="width:15%">${J ? '' : '<col style="width:7%">'}<col style="width:${J ? 12 : 10}%"></colgroup><thead><tr><th>대학 · 학과</th><th>전형</th><th>${J ? '내 가중 백분위' : '내 반영 등급'}</th><th>합격선(70%컷 추정)</th>${J ? '' : '<th>수능최저</th>'}<th>판정 범위</th></tr></thead><tbody>${arr.map(s => {
+    if (J) return `<tr><td>${esc(short(U[s.u].name))} ${esc(s.n)}</td><td>${s.y[YRS.filter(y => s.y[y]).pop()]?.g ? s.y[YRS.filter(y => s.y[y]).pop()].g + '군 ' : ''}${esc(s.j)}</td><td class="n">${s.sc != null ? s.sc.toFixed(1) : '–'}</td><td class="n">${f1(s.est.center)} ±${s.est.sigma.toFixed(1)}</td><td>${BAND[s.b]}</td></tr>`;
+    const sd = stuFor(s), ru = SUBJ() ? ruleOf(s) : null;
+    return `<tr><td>${esc(short(U[s.u].name))} ${esc(s.n)}</td><td>${esc(s.j)}</td><td class="n">${ru ? sd.g5.toFixed(2) + (st.mode === 5 ? '(5)' : '') + ' → ' : ''}${sd.g9.toFixed(2)}</td><td class="n">${f2(s.est.center)} ±${s.est.sigma.toFixed(2)}</td><td>${mtxt(s)}</td><td>${s.bLo !== s.bHi ? BAND[s.bLo] + '~' + BAND[s.bHi] : BAND[s.b]}</td></tr>`;
+  }).join('')}</tbody></table>`;
+}
+const SPEC = /농어촌|사회통합|저소득|기회균형|기초|차상위|특성화|재직자|서해|고른기회|배려|지역인재|지역의사|보훈|장애|만학|북한이탈|다문화|계약학과|국방|사관|한마음/;
+function buildReport() {
+  const J = JS(), K = st.type === '교과' || J, nm = $('rpname').value.trim();
+  const POOLR = $('rpsp').checked ? ALL.filter(s => !SPEC.test(s.j)) : ALL;
+  const d = new Date(), ds = `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}`;
+  const filt = [st.uni && U[st.uni] ? U[st.uni].name : '', st.q && `검색 “${st.q}”`, st.mf && $('fm').selectedOptions[0].text, $('rpsp').checked && '특별전형 제외'].filter(Boolean).join(' · ');
+  let body = '';
+  if (K) {
+    const LIM = [6, 6, 6, 4];
+    body = [0, 1, 2, 3].map(b => { const a = POOLR.filter(s => s.b === b); if (!a.length) return '';
+      // 같은 판정 안에서는 도전적인 학과 먼저 정렬돼 있으니, 대학이 겹치지 않게 고르고 남으면 채움
+      const pick = [], seen = new Set();
+      for (const s of a) if (pick.length < LIM[b] && !seen.has(s.u)) { pick.push(s); seen.add(s.u); }
+      for (const s of a) if (pick.length < LIM[b] && !pick.includes(s)) pick.push(s);
+      return `<h2 class="b${b}" style="padding-left:2mm">${BAND[b]} <span style="font-weight:normal;font-size:9pt">(${a.length.toLocaleString()}개 중 ${pick.length}개)</span></h2>${rpRows(pick, J)}`; }).join('');
+  } else {
+    const a = [...POOLR].sort((p, r) => Math.abs(stuFor(p).g9 - p.est.center) - Math.abs(stuFor(r).g9 - r.est.center)).slice(0, 25);
+    body = `<h2>입결이 내 성적과 가까운 학과 (학생부종합, 판정 아님)</h2>${rpRows(a, false)}`;
+  }
+  $('report').innerHTML = `<h1>${J ? '정시' : st.type === '교과' ? '학생부교과' : '학생부종합'} 합격 가능성 상담 리포트</h1>
+    <div class="meta"><span>${nm ? esc(nm) + ' 학생 · ' : ''}2029학년도 대입(예비 고2) 기준</span><span>${ds} 작성${filt ? ' · 조건: ' + esc(filt) : ''}</span></div>
+    <h2>성적</h2>${rpGrades()}${body || '<p>판정할 학과가 없습니다. 성적을 넣었는지, 필터가 너무 좁지 않은지 확인하세요.</p>'}
+    <div class="ft">판정: 최근 3년(2024~2026학년도) 최종등록자 70%컷을 학과별로 추정하고, 지난 결과로 다음 해를 맞혀 본 오차로 판정 폭을 정했습니다. 안정·적정·소신·상향 순으로 합격 가능성이 낮아집니다. ${J ? '정시는 각 대학 2028 반영비율로 가중한 백분위 근사치입니다.' : '내신은 각 대학 2028 시행계획의 반영 교과·과목·점수표로 다시 계산했습니다(과목별 입력 시). 5등급→9등급 환산과 2028 수능 개편 때문에 실제와 차이가 날 수 있습니다.'} 수능최저와 세부 기준은 2028학년도 시행계획 기준이며, 지원 전 해당 연도 모집요강으로 꼭 다시 확인하세요. · hotcrystal0306-svg.github.io/baechi</div>`;
+}
+$('rpbtn').addEventListener('click', () => { if (!D) return; buildReport(); window.print(); });
+window.addEventListener('beforeprint', () => { if (D && !$('report').innerHTML) buildReport(); });
 $('fu').addEventListener('change', e => { st.uni = e.target.value; st.show = 120; list(); });
 $('fq').addEventListener('input', e => { st.q = e.target.value; st.show = 120; list(); });
 $('fs').addEventListener('change', e => { st.sort = e.target.value; list(); });
@@ -776,5 +852,6 @@ syncInputs();
 load().catch(err => { $('load').textContent = '자료를 불러오지 못했습니다. 새로고침해 보세요. (' + err.message + ')'; });
 }
 </script>
+<div id="report" aria-hidden="true"></div>
 </body>
 </html>
