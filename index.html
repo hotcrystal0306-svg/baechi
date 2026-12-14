@@ -126,6 +126,13 @@ th{color:var(--mute);font-weight:600}
 .combo li .bd{display:inline-block;min-width:3.2em;text-align:center;color:#fff;border-radius:6px;font-size:12px;padding:1px 6px;margin-right:6px}
 .combo li small{color:var(--mute);display:block;margin-top:2px}
 .combo .cn{font-size:12px;color:var(--mute);margin:6px 0 0}
+.stu{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0 0;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.stu b{font-size:14px}
+.stu select,.stu input{font:inherit;min-height:36px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--panel);color:var(--ink)}
+.stu select{min-width:9em}.stu input{width:9em}
+.stu button{font:inherit;min-height:36px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--panel);color:var(--ink);cursor:pointer}
+.stu button.pri{border-color:var(--ink);background:var(--ink);color:var(--panel)}
+.stu .msg{flex-basis:100%;font-size:12px;color:var(--mute);margin:0}
 .rpbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 0}
 .rpbar input{font:inherit;min-height:36px;border:1px solid var(--line);border-radius:8px;padding:0 10px;width:11em;background:var(--panel);color:var(--ink)}
 .rpbar button{font:inherit;min-height:36px;border:1px solid var(--ink);border-radius:8px;padding:0 14px;background:var(--ink);color:var(--panel);cursor:pointer}
@@ -156,6 +163,17 @@ th{color:var(--mute);font-weight:600}
     <div>
       <h1>2029학년도 합격 가능성 배치표</h1>
       <p class="lead">수시는 5등급제 내신(평균 하나 또는 과목별 등급), 정시는 수능(모의고사) 백분위를 넣으면 36개 대학 학과별 최근 3년 입시결과(2024~2026학년도)와 비교합니다. 성적은 이 화면 안에서만 계산되고 어디로도 보내지지 않습니다.</p>
+      <div class="stu" id="stu">
+        <b>학생</b>
+        <select id="stsel" aria-label="저장한 학생 고르기"><option value="">새 입력 (저장 안 함)</option></select>
+        <input id="stname" placeholder="학생 이름" aria-label="학생 이름" autocomplete="off">
+        <button type="button" class="pri" id="stsave">저장</button>
+        <button type="button" id="stnew">새 학생</button>
+        <button type="button" id="stdel">삭제</button>
+        <button type="button" id="stexp">파일로 내보내기</button>
+        <button type="button" id="stimpb">파일 가져오기</button><input type="file" id="stimp" accept=".json,application/json" hidden>
+        <p class="msg" id="stmsg">학생별 성적은 이 컴퓨터의 이 브라우저에만 저장돼요(인터넷으로 보내지 않음). 다른 컴퓨터로 옮길 땐 파일로 내보내서 가져오세요.</p>
+      </div>
     </div>
     <div class="panel" id="panel">
       <div class="big" id="big">–<small id="bigsub">9등급 환산</small></div>
@@ -242,7 +260,16 @@ const YRS = ['2024','2025','2026'];
 let D = null, SER = [], JSER = [], U = {}, UORD = [];
 let st = {mode:5, g:1.8, type:'교과', uni:'', q:'', sort:'z', bands:[1,1,1,1,1], show:120, mf:'', sat:{}, js:{}, im:'a', subj:null};
 try { Object.assign(st, JSON.parse(localStorage.getItem('jb-state') || '{}'), {show:120}); } catch (e) {}
-const save = () => { try { localStorage.setItem('jb-state', JSON.stringify({mode:st.mode, g:st.g, type:st.type, sat:st.sat, js:st.js, im:st.im, subj:st.subj})); } catch (e) {} };
+const snap = () => JSON.parse(JSON.stringify({mode:st.mode, g:st.g, type:st.type, sat:st.sat, js:st.js, im:st.im, subj:st.subj}));
+// 여러 학생: {list:[{id, name, data, at}], cur}. 이 브라우저 localStorage에만 둠
+let STU = {list: [], cur: ''};
+try { STU = Object.assign(STU, JSON.parse(localStorage.getItem('jb-students') || '{}')); } catch (e) {}
+const stuSave = () => { try { localStorage.setItem('jb-students', JSON.stringify(STU)); } catch (e) {} };
+const curStu = () => STU.list.find(x => x.id === STU.cur);
+const save = () => {
+  try { localStorage.setItem('jb-state', JSON.stringify(snap())); } catch (e) {}
+  const c = curStu(); if (c) { c.data = snap(); c.at = Date.now(); stuSave(); }
+};
 const short = n => ({'한국외국어대학교':'한국외대','경상국립대학교':'경상국립대','서울시립대학교':'서울시립대'}[n] || n.replace('대학교','대'));
 const f2 = x => x == null ? '–' : x.toFixed(2);
 
@@ -914,12 +941,89 @@ for (const k of ['k','m','t1','t2','e']) {
 
 // ---- 학생관리에서 넘겨받은 성적 (#mg=…, 이름 없음)
 const GCRED = {K:8, M:8, E:8, S:8, C:8, H:6};   // 고1 교과별 학점 합 (교과 평균을 이 비율로 가중)
+// ---- 학생 저장·불러오기
+const BLANK = () => ({mode:5, g:1.8, type:'교과', sat:{}, js:{}, im:'s', subj: SUBJ0.map(r => ({...r}))});
+const fmtAt = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
+function stuMsg(t) { $('stmsg').textContent = t; }
+function stuList() {
+  const sel = $('stsel');
+  sel.innerHTML = '<option value="">새 입력 (저장 안 함)</option>' + [...STU.list].sort((a, b) => a.name.localeCompare(b.name, 'ko')).map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('');
+  sel.value = curStu() ? STU.cur : '';
+  $('stname').value = curStu() ? curStu().name : '';
+  $('stdel').disabled = !curStu();
+  $('stsave').textContent = curStu() ? '이름 바꾸기' : '저장';
+  if (curStu()) $('rpname').value = curStu().name;
+}
+function stuApply(data) {
+  Object.assign(st, BLANK(), JSON.parse(JSON.stringify(data)), {show: 120});
+  for (const k of ['k','m','e','t1','t2','h']) $('s_' + k).value = st.sat[k] ?? '';
+  for (const k of ['k','m','t1','t2','e']) $('j_' + k).value = st.js[k] ?? '';
+  $('sjw').innerHTML = '';
+  CBOFF = 0;
+  try { localStorage.setItem('jb-state', JSON.stringify(snap())); } catch (e) {}
+  render();
+}
+$('stsel').addEventListener('change', e => {
+  const c = STU.list.find(x => x.id === e.target.value);
+  STU.cur = c ? c.id : ''; stuSave();
+  if (c) { stuApply(c.data); stuMsg(`${c.name} 학생 성적을 불러왔어요 (마지막 저장 ${fmtAt(c.at)}). 고치면 자동으로 저장돼요.`); }
+  else { $('rpname').value = ''; stuMsg('새 입력이에요. 이름을 쓰고 저장을 누르면 학생으로 저장돼요.'); }
+  stuList();
+});
+$('stsave').addEventListener('click', () => {
+  const nm = $('stname').value.trim();
+  if (!nm) { stuMsg('학생 이름을 먼저 써 주세요.'); $('stname').focus(); return; }
+  const c = curStu();
+  if (c) { c.name = nm; stuSave(); stuList(); stuMsg(`이름을 ${nm}(으)로 바꿨어요.`); return; }
+  if (STU.list.some(x => x.name === nm)) { stuMsg(`${nm} 학생이 이미 있어요. 목록에서 고르거나 다른 이름을 쓰세요.`); return; }
+  const id = 's' + Date.now().toString(36);
+  STU.list.push({id, name: nm, data: snap(), at: Date.now()}); STU.cur = id; stuSave(); stuList();
+  stuMsg(`${nm} 학생으로 저장했어요. 이제 고치는 내용은 자동으로 저장돼요.`);
+});
+$('stnew').addEventListener('click', () => {
+  STU.cur = ''; stuSave(); stuApply(BLANK()); $('rpname').value = ''; stuList();
+  stuMsg('빈 입력으로 시작해요. 성적을 넣고 이름을 쓴 뒤 저장을 누르세요.'); $('stname').focus();
+});
+let delArm = 0;
+$('stdel').addEventListener('click', () => {
+  const c = curStu(); if (!c) return;
+  if (Date.now() - delArm > 4000) { delArm = Date.now(); stuMsg(`${c.name} 학생을 지우려면 4초 안에 삭제를 한 번 더 누르세요. 지우면 되돌릴 수 없어요(파일로 내보내 둔 게 있으면 가져와서 살릴 수 있어요).`); return; }
+  delArm = 0; STU.list = STU.list.filter(x => x !== c); STU.cur = ''; stuSave(); stuApply(BLANK()); $('rpname').value = ''; stuList();
+  stuMsg(`${c.name} 학생을 지웠어요.`);
+});
+$('stexp').addEventListener('click', () => {
+  if (!STU.list.length) { stuMsg('저장한 학생이 없어요.'); return; }
+  const d = new Date(), ymd = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+  const blob = new Blob([JSON.stringify({app: 'baechi', v: 1, list: STU.list}, null, 1)], {type: 'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `배치표_학생_${ymd}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  stuMsg(`${STU.list.length}명을 파일로 내보냈어요. 학생 성적이 들어 있으니 잘 보관하세요.`);
+});
+$('stimpb').addEventListener('click', () => $('stimp').click());
+$('stimp').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const j = JSON.parse(await f.text());
+    if (j.app !== 'baechi' || !Array.isArray(j.list)) throw new Error('배치표에서 내보낸 파일이 아니에요');
+    let add = 0, upd = 0;
+    for (const x of j.list) {
+      if (!x || typeof x.name !== 'string' || !x.data || !x.id) continue;
+      const o = STU.list.find(y => y.id === x.id);
+      if (!o) { STU.list.push({id: String(x.id), name: x.name.slice(0, 40), data: x.data, at: +x.at || Date.now()}); add++; }
+      else if ((+x.at || 0) > (o.at || 0)) { Object.assign(o, {name: x.name.slice(0, 40), data: x.data, at: +x.at}); upd++; }
+    }
+    stuSave(); stuList(); stuMsg(`가져왔어요: 새 학생 ${add}명, 더 최근 저장으로 바뀐 학생 ${upd}명.`);
+  } catch (err) { stuMsg('가져오지 못했어요: ' + err.message); }
+});
+stuList();
+if (curStu()) stuMsg(`${curStu().name} 학생 성적이에요 (마지막 저장 ${fmtAt(curStu().at)}). 고치면 자동으로 저장돼요.`);
+
 function applyHash(h) {
   const m = /(?:^|[#&])mg=([A-Za-z0-9_-]+)/.exec(h || ''); if (!m) return false;
   let p;
   try { p = JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g, '+').replace(/_/g, '/'))))); } catch (e) { return false; }
   if (!p || p.v !== 1) return false;
   const ok = (v, lo, hi) => typeof v === 'number' && v >= lo && v <= hi;
+  if (STU.cur) { STU.cur = ''; stuSave(); stuList(); stuMsg('학생관리에서 넘겨받은 성적이에요. 학생으로 남기려면 이름을 쓰고 저장을 누르세요.'); }
   st.mode = 5;
   const sg = p.sg && Object.entries(p.sg).filter(([g, v]) => GCRED[g] && ok(v, 1, 5));
   if (sg && sg.length) {
