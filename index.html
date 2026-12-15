@@ -353,7 +353,7 @@ svg .lab:hover{fill:var(--pen);text-decoration:underline}
       <select id="fu" aria-label="대학 선택"><option value="">모든 대학</option></select>
       <select id="fs" aria-label="정렬"><option value="z">판정 순</option><option value="c">합격선 높은 순</option><option value="u">대학 순</option></select>
       <select id="fm" aria-label="수능최저 조건"><option value="">수능최저 전체</option><option value="n">최저 없음</option><option value="y">최저 있음</option><option value="ok">최저 충족만</option></select>
-      <label class="chk" title="농어촌·기회균형·지역인재·특성화고·재직자 등"><input type="checkbox" id="fsp" checked> 특별전형 제외</label>
+      <label class="chk" title="농어촌·기회균형·특수교육대상자(장애인)·지역인재·특성화고·재직자·성인학습자·군 계약학과 등"><input type="checkbox" id="fsp" checked> 특별전형 제외</label>
     </div>
     <details class="combo" id="gbox"><summary>목표 학과 · 얼마나 올려야 하나</summary><div class="cbb" id="gout"></div></details>
     <details class="combo" id="cbox"><summary>원서 조합 추천</summary>
@@ -930,7 +930,7 @@ function rpRows(arr, J) {
     return `<tr><td>${esc(short(U[s.u].name))} ${esc(s.n)}</td><td>${esc(s.j)}</td><td class="n">${ru ? sd.g5.toFixed(2) + (st.mode === 5 ? '(5)' : '') + ' → ' : ''}${sd.g9.toFixed(2)}</td><td class="n">${f2(s.est.center)} ±${s.est.sigma.toFixed(2)}</td><td>${mtxt(s)}</td><td>${s.bLo !== s.bHi ? BAND[s.bLo] + '~' + BAND[s.bHi] : BAND[s.b]}</td></tr>`;
   }).join('')}</tbody></table>`;
 }
-const SPEC = /농어촌|사회통합|저소득|기회균형|기초|차상위|특성화|재직자|서해|고른기회|배려|지역인재|지역의사|보훈|장애|만학|북한이탈|다문화|계약학과|국방|사관|한마음/;
+const SPEC = /농어촌|사회통합|저소득|기회균형|기초|차상위|특성화|재직자|서해|고른기회|배려|지역인재|지역의사|보훈|장애|만학|북한이탈|다문화|계약|국방|국가안보|사관|한마음|특수교육|이웃사랑|평생학습|성인학습|정원외|특별전형/;
 function buildReport() {
   const J = JS(), K = st.type === '교과' || J, nm = $('rpname').value.trim();
   const POOLR = $('rpsp').checked ? ALL.filter(s => !SPEC.test(s.j)) : ALL;
