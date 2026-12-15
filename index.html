@@ -271,7 +271,7 @@ svg .lab:hover{fill:var(--pen);text-decoration:underline}
 
   <section class="inbox" id="inhead">
     <h2 class="gh">선생님께 내신 성적 보내기</h2>
-    <p class="hint">성적표를 보면서 학기별 과목 등급(5등급제)과 학점을 넣고, 맨 아래 버튼을 누르세요. 성적은 어디에도 올라가지 않고, 만들어진 링크를 선생님께 보내야만 전달돼요.</p>
+    <p class="hint">성적표를 보면서 학기별 과목 등급(5등급제)과 학점을 넣고, 맨 아래 버튼을 누르세요. 맨 아래 '선생님께 보내기'를 누르면 선생님만 볼 수 있는 곳으로 전달돼요.</p>
     <label class="inl">이름<input id="inname" autocomplete="name" maxlength="20" placeholder="예: 홍길동"></label>
   </section>
 
@@ -299,7 +299,7 @@ svg .lab:hover{fill:var(--pen);text-decoration:underline}
   </section>
 
   <section class="inbox" id="insend">
-    <button type="button" class="btn pri" id="insendb">선생님께 보낼 링크 만들기</button>
+    <button type="button" class="btn pri" id="insendb">선생님께 보내기</button>
     <p class="msg" id="inmsg"></p>
     <div id="inout" hidden>
       <input id="inlink" readonly aria-label="보낼 링크">
@@ -320,7 +320,8 @@ svg .lab:hover{fill:var(--pen);text-decoration:underline}
       <div class="r"><input id="stname" placeholder="학생 이름" aria-label="학생 이름" autocomplete="off"><button type="button" class="btn pri" id="stsave">저장</button></div>
       <div class="links"><button type="button" id="stnew">새 학생</button><button type="button" id="stdel">삭제</button><button type="button" id="stexp">내보내기</button><button type="button" id="stimpb">가져오기</button><input type="file" id="stimp" accept=".json,application/json" hidden></div>
       <p class="msg" id="stmsg">이 브라우저에만 저장됩니다. 다른 기기로 옮길 땐 내보내기를 쓰세요.</p>
-      <p class="msg"><a href="qr_in.png" target="_blank" rel="noopener">학생 성적 받기 QR</a> · 학생이 QR로 성적을 넣어 링크를 보내면, 그 링크를 이 컴퓨터에서 누르기만 하면 학생으로 저장돼요.</p>
+      <div class="links"><button type="button" id="stpull">받은 성적 가져오기</button><a href="qr_in.png" target="_blank" rel="noopener">학생 성적 받기 QR</a></div>
+      <p class="msg" id="stpullmsg">학생이 QR로 성적을 넣어 보내면 OMR 시트에 모이고, 이 화면을 열 때 자동으로 학생 목록에 들어와요.</p>
     </div>
   </details>
 </aside>
@@ -1337,15 +1338,23 @@ if (STUIN) {
     try { await navigator.clipboard.writeText(el.value); inmsg('링크를 복사했어요. 카톡 선생님 대화방에 붙여 넣어 보내세요.'); }
     catch (e) { el.focus(); el.select(); inmsg('링크가 선택됐어요. 길게 눌러 복사한 뒤 선생님께 보내세요.'); }
   };
-  $('insendb').addEventListener('click', () => {
+  $('insendb').addEventListener('click', async () => {
     const nm = $('inname').value.trim();
     if (!nm) { inmsg('맨 위에 이름을 먼저 써 주세요.'); $('inname').focus(); return; }
     const s = st.subj.filter(r => r.v != null && r.n).map(r => [r.sem, r.g, String(r.n).slice(0, 30), r.c, r.v]);
     const js = {}; for (const k of ['k','m','t1','t2','e']) if (st.js[k] != null) js[k] = st.js[k];
     if (!s.length && !Object.keys(js).length) { inmsg('과목 등급을 하나 이상 넣어 주세요.'); return; }
-    $('inlink').value = location.origin + location.pathname + '#st=' + b64e({v: 1, n: nm.slice(0, 20), s, js});
+    const p = {v: 1, n: nm.slice(0, 20), s, js};
+    const b = $('insendb'); b.disabled = true; inmsg('보내는 중…');
+    try {
+      const r = await omrPost({action: 'baechiSubmit', ...p});
+      $('inout').hidden = true;
+      inmsg(`선생님께 보냈어요 ✓ (${s.length}과목${Object.keys(js).length ? ' · 모의고사' : ''}). 성적을 고쳤다면 다시 보내면 돼요. 마지막에 보낸 성적이 쓰여요.`);
+      b.disabled = false; return;
+    } catch (e) { b.disabled = false; }
+    $('inlink').value = location.origin + location.pathname + '#st=' + b64e(p);
     $('inout').hidden = false;
-    inmsg(`성적을 담았어요 (${s.length}과목${Object.keys(js).length ? ' · 모의고사' : ''}). 아래 '카톡으로 보내기'를 누르거나 링크를 복사해서 선생님께 보내세요. 성적을 고쳤다면 이 버튼을 다시 누르세요.`);
+    inmsg(`지금은 바로 보내지지 않아요. 대신 아래 '카톡으로 보내기'를 누르거나 링크를 복사해서 선생님께 보내 주세요.`);
     $('inout').scrollIntoView({block: 'nearest'});
   });
   $('inshare').addEventListener('click', async () => {
@@ -1361,7 +1370,15 @@ if (STUIN) {
 function applyStu(h) {
   const m = /(?:^|[#&])st=([A-Za-z0-9_-]+)/.exec(h || ''); if (!m) return false;
   let p; try { p = b64d(m[1]); } catch (e) { return false; }
-  if (!p || p.v !== 1 || typeof p.n !== 'string') return false;
+  const r = importStu(p); if (!r) return false;
+  stuApply(curStu().data); stuList(); $('stuw').open = true;
+  stuMsg(`${r.nm} 학생이 보낸 성적을 ${r.upd ? '받아서 원래 저장을 바꿨어요' : '새 학생으로 저장했어요'} (${r.ns}과목${r.mj ? ' · 모의고사' : ''}).`);
+  try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+  return true;
+}
+// 학생 한 명 성적({v,n,s,js})을 저장 목록에 넣는다. 같은 이름이 있으면 그 학생 성적을 바꾼다. 화면은 안 바꿈
+function importStu(p) {
+  if (!p || p.v !== 1 || typeof p.n !== 'string') return null;
   const ok = (v, lo, hi) => typeof v === 'number' && v >= lo && v <= hi;
   const semOK = new Set(SEMS.map(x => x[0]));
   const subj = (Array.isArray(p.s) ? p.s : [])
@@ -1372,22 +1389,58 @@ function applyStu(h) {
     for (const k of ['k','m','t1','t2']) if (ok(p.js[k], 0, 100)) js[k] = p.js[k];
     if (ok(p.js.e, 1, 9)) js.e = p.js.e;
   }
-  if (!subj.length && !Object.keys(js).length) return false;
+  if (!subj.length && !Object.keys(js).length) return null;
   const nm = p.n.trim().slice(0, 20) || '이름 없음';
   let c = STU.list.find(x => x.name === nm); const upd = !!c;
   const base = upd && c.data ? c.data : BLANK();
   const data = Object.assign({}, base, {mode: 5, im: 's', type: subj.length ? '교과' : '정시', subj: subj.length ? subj : base.subj, js: Object.keys(js).length ? js : (base.js || {})});
   if (upd) { c.data = data; c.at = Date.now(); }
   else { c = {id: 's' + Date.now().toString(36), name: nm, data, at: Date.now()}; STU.list.push(c); }
-  STU.cur = c.id; stuSave(); stuApply(c.data); stuList(); $('stuw').open = true;
-  stuMsg(`${nm} 학생이 보낸 성적을 ${upd ? '받아서 원래 저장을 바꿨어요' : '새 학생으로 저장했어요'} (${subj.length}과목${Object.keys(js).length ? ' · 모의고사' : ''}).`);
-  try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
-  return true;
+  STU.cur = c.id; stuSave();
+  return {nm, upd, ns: subj.length, mj: Object.keys(js).length > 0};
 }
+// OMR 웹앱(구글 시트)과 주고받기. 학생 제출은 비밀번호 없음, 가져오기는 OMR 선생님 비밀번호
+const OMR_URL = 'https://script.google.com/macros/s/AKfycbxzMf2VKnbBOQezycw9jXst8uSxNOWgZBOdMiOIi_sDrHyXbcZ68HSJaC9jJa9ZbjPs/exec';
+async function omrPost(body) {
+  const r = await fetch(OMR_URL, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify(body)});
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.error || '실패');
+  return j.data;
+}
+async function stuPull(quiet) {
+  const say = t => { $('stpullmsg').textContent = t; };
+  let pw = ''; try { pw = localStorage.getItem('jb-omrpw') || ''; } catch (e) {}
+  if (!pw) {
+    if (quiet) return;
+    pw = (prompt('OMR 선생님 비밀번호를 넣어 주세요. (한 번만 넣으면 이 컴퓨터가 기억해요)') || '').trim();
+    if (!pw) return;
+  }
+  const after = +(localStorage.getItem('jb-pullid') || 0);
+  if (!quiet) say('받은 성적을 가져오는 중…');
+  let d;
+  try { d = await omrPost({action: 'baechiList', pw, after}); }
+  catch (e) {
+    if (/비밀번호/.test(e.message)) { try { localStorage.removeItem('jb-omrpw'); } catch (er) {} }
+    if (!quiet || /비밀번호/.test(e.message)) say('가져오지 못했어요: ' + e.message);
+    return;
+  }
+  try { localStorage.setItem('jb-omrpw', pw); } catch (e) {}
+  const keep = STU.cur, got = [];
+  let top = after;
+  for (const x of d.rows || []) { const r = importStu(x.p); if (r) got.push(r.nm); top = Math.max(top, x.id); }
+  try { localStorage.setItem('jb-pullid', String(top)); } catch (e) {}
+  if (!got.length) { if (!quiet) say('새로 받은 성적이 없어요.'); return; }
+  const names = [...new Set(got)];
+  STU.cur = STU.list.find(x => x.name === names[names.length - 1]).id; stuSave();
+  stuApply(curStu().data); stuList(); $('stuw').open = true;
+  say(`새로 받은 성적 ${names.length}명: ${names.join(', ')} — 학생 목록에 저장했어요.`);
+}
+$('stpull').addEventListener('click', () => stuPull(false));
 if (window.google && google.script && google.script.url) google.script.url.getLocation(l => { if (applyStu(l.hash) || applyHash(l.hash)) render(); });
 else if (!STUIN && !applyStu(location.hash)) applyHash(location.hash);
 
 syncInputs();
+if (!STUIN) { stuPull(true); }
 if (!STUIN) load().catch(err => { $('load').textContent = '자료를 불러오지 못했습니다. 새로고침해 보세요. (' + err.message + ')'; });
 }
 </script>
