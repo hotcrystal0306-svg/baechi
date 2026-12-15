@@ -218,6 +218,7 @@ svg .lab:hover{fill:var(--pen);text-decoration:underline}
 .stu-in #jin{display:block!important;margin-top:16px}
 .stu-in #jin::before{content:'모의고사 백분위 (선택)';display:block;font-weight:700;margin-bottom:6px}
 .inbox .inl{display:block;font-weight:700;margin-top:8px}
+.inbox .inl select{display:block;margin-top:4px;font:inherit;font-weight:400;padding:8px;border:1px solid var(--line);border-radius:8px;background:#fff;color:inherit;width:100%}
 .inbox input{display:block;width:100%;box-sizing:border-box;font:inherit;font-weight:400;padding:10px;border:1px solid var(--line);border-radius:8px;margin-top:6px}
 .inbox .r{display:flex;gap:8px;margin-top:8px}
 .inbox .r .btn{flex:1;padding:12px}
@@ -273,6 +274,7 @@ svg .lab:hover{fill:var(--pen);text-decoration:underline}
     <h2 class="gh">선생님께 내신 성적 보내기</h2>
     <p class="hint">성적표를 보면서 학기별 과목 등급(5등급제)과 학점을 넣고, 맨 아래 버튼을 누르세요. 맨 아래 '선생님께 보내기'를 누르면 선생님만 볼 수 있는 곳으로 전달돼요.</p>
     <label class="inl">이름<input id="inname" autocomplete="name" maxlength="20" placeholder="예: 홍길동"></label>
+    <label class="inl">학교<select id="inschool"><option value="">고르세요</option><option value="migang">미강고</option><option value="pungsan">풍산고</option><option value="misa">미사고</option><option value="etc">다른 학교</option></select></label>
   </section>
 
   <section class="grp" id="tgrp">
@@ -1332,6 +1334,23 @@ if (STUIN) {
   st.type = '교과'; st.im = 's'; st.mode = 5;
   try { $('inname').value = localStorage.getItem('jb-inname') || ''; } catch (e) {}
   $('inname').addEventListener('input', e => { try { localStorage.setItem('jb-inname', e.target.value); } catch (er) {} });
+  // 학교마다 다른 학점. 학생이 직접 고친 학점은 건드리지 않는다(그 학교 기본값이나 전체 기본값인 칸만 바꿈)
+  const SCHOOL_C = {migang: {'통합과학1': 4, '통합과학2': 4}};
+  const baseC = n => (CATF.find(x => x.n === n) || {}).c;
+  const setSchool = (to, from) => {
+    const A = SCHOOL_C[from] || {}, B = SCHOOL_C[to] || {};
+    for (const r of st.subj) {
+      const was = A[r.n] != null ? A[r.n] : baseC(r.n), now = B[r.n] != null ? B[r.n] : baseC(r.n);
+      if (was != null && now != null && r.c === was) r.c = now;
+    }
+  };
+  let school = ''; try { school = localStorage.getItem('jb-inschool') || ''; } catch (e) {}
+  $('inschool').value = school;
+  $('inschool').addEventListener('change', e => {
+    const to = e.target.value; setSchool(to, school); school = to;
+    try { localStorage.setItem('jb-inschool', to); } catch (er) {}
+    save(); $('sjw').innerHTML = ''; render();
+  });
   const inmsg = t => { $('inmsg').textContent = t; };
   const copyLink = async () => {
     const el = $('inlink');
