@@ -320,7 +320,7 @@ svg .lab:hover{fill:var(--pen);text-decoration:underline}
       <div class="r"><input id="stname" placeholder="학생 이름" aria-label="학생 이름" autocomplete="off"><button type="button" class="btn pri" id="stsave">저장</button></div>
       <div class="links"><button type="button" id="stnew">새 학생</button><button type="button" id="stdel">삭제</button><button type="button" id="stexp">내보내기</button><button type="button" id="stimpb">가져오기</button><input type="file" id="stimp" accept=".json,application/json" hidden></div>
       <p class="msg" id="stmsg">이 브라우저에만 저장됩니다. 다른 기기로 옮길 땐 내보내기를 쓰세요.</p>
-      <div class="links"><button type="button" id="stpull">받은 성적 가져오기</button><a href="qr_in.png" target="_blank" rel="noopener">학생 성적 받기 QR</a></div>
+      <div class="links"><button type="button" id="stpull">받은 성적 가져오기</button><button type="button" id="stup">시트에 올리기</button><a href="qr_in.png" target="_blank" rel="noopener">학생 성적 받기 QR</a></div>
       <p class="msg" id="stpullmsg">학생이 QR로 성적을 넣어 보내면 구글 시트 「배치표 학생 성적 제출」에 모이고, 이 화면을 열 때 자동으로 학생 목록에 들어와요.</p>
     </div>
   </details>
@@ -1438,6 +1438,33 @@ async function stuPull(quiet) {
   say(`새로 받은 성적 ${names.length}명: ${names.join(', ')} — 학생 목록에 저장했어요.`);
 }
 $('stpull').addEventListener('click', () => stuPull(false));
+// 이 컴퓨터에 저장된 학생 전부를 시트 '제출'에 한 줄씩 올린다(보관용). 9등급제 성적은 시트가 받지 않는다
+async function stuUpload() {
+  const say = t => { $('stpullmsg').textContent = t; };
+  if (!SUBMIT_URL) { say('아직 성적 제출 시트가 연결되지 않았어요.'); return; }
+  if (!STU.list.length) { say('저장한 학생이 없어요.'); return; }
+  if (!confirm(`저장된 학생 ${STU.list.length}명을 구글 시트에 올릴까요?\n(시트에 한 줄씩 보관돼요. 이미 올린 학생도 다시 한 줄 더 쌓여요.)`)) return;
+  await stuPull(false);
+  if (!localStorage.getItem('jb-subpw')) return;   // 비밀번호가 맞아야 올린다
+  const b = $('stup'); b.disabled = true;
+  const done = [], skip = [], ids = [];
+  for (const c of STU.list) {
+    const d = c.data || {};
+    const s = (d.mode === 9 ? [] : (d.subj || [])).filter(r => r.v != null && r.n).map(r => [r.sem, r.g, String(r.n).slice(0, 30), r.c, r.v]);
+    const js = {}; for (const k of ['k','m','t1','t2','e']) if (d.js && d.js[k] != null) js[k] = d.js[k];
+    if (!s.length && !Object.keys(js).length) { skip.push(c.name); continue; }
+    say(`올리는 중… (${done.length + skip.length + 1}/${STU.list.length})`);
+    try { const r = await omrPost({action: 'submit', v: 1, n: c.name.slice(0, 20), s, js}); done.push(c.name); ids.push(r.id); }
+    catch (e) { skip.push(c.name); }
+  }
+  // 방금 올린 줄만 새로 생겼으면 다음 가져오기에서 다시 받지 않게 한다(내 화면의 저장이 그대로 남도록)
+  const after = +(localStorage.getItem('jb-pullid') || 0);
+  ids.sort((x, y) => x - y);
+  if (ids.length && ids[0] === after + 1 && ids.every((x, i) => x === after + 1 + i)) { try { localStorage.setItem('jb-pullid', String(ids[ids.length - 1])); } catch (e) {} }
+  b.disabled = false;
+  say(`시트에 ${done.length}명을 올렸어요.` + (skip.length ? ` 못 올린 학생 ${skip.length}명: ${skip.join(', ')} (과목별 5등급 성적이나 모의고사 백분위가 없어요)` : ''));
+}
+$('stup').addEventListener('click', stuUpload);
 if (window.google && google.script && google.script.url) google.script.url.getLocation(l => { if (applyStu(l.hash) || applyHash(l.hash)) render(); });
 else if (!STUIN && !applyStu(location.hash)) applyHash(location.hash);
 
