@@ -1400,7 +1400,7 @@ function importStu(p) {
   return {nm, upd, ns: subj.length, mj: Object.keys(js).length > 0};
 }
 // 구글 시트 「배치표 학생 성적 제출」(성적제출_웹앱/Code.gs)과 주고받기. 학생 제출은 비밀번호 없음, 가져오기는 그 시트 '설정' B1 비밀번호
-const SUBMIT_URL = '';   // 시트의 Apps Script 를 웹앱으로 배포한 주소(…/exec). 비어 있으면 학생은 카톡 링크로 보낸다
+const SUBMIT_URL = 'https://script.google.com/macros/s/AKfycbxoyBE4Qk5az_5bquol3owWXMTMG6NqzAuDKBYIjq-mT-xTvvlF8rc3s5CqYertixm7oQ/exec';   // 시트의 Apps Script 를 웹앱으로 배포한 주소(…/exec). 비어 있으면 학생은 카톡 링크로 보낸다
 async function omrPost(body) {
   if (!SUBMIT_URL) throw new Error('아직 성적 제출 시트가 연결되지 않았어요');
   const r = await fetch(SUBMIT_URL, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify(body)});
