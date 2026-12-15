@@ -424,6 +424,11 @@ const snap = () => JSON.parse(JSON.stringify({mode:st.mode, g:st.g, type:st.type
 let STU = {list: [], cur: ''};
 try { STU = Object.assign(STU, JSON.parse(localStorage.getItem('jb-students') || '{}')); } catch (e) {}
 const stuSave = () => { try { localStorage.setItem('jb-students', JSON.stringify(STU)); } catch (e) {} };
+// 학생 번호는 겹치면 안 된다(여러 명을 한꺼번에 받으면 같은 순간에 만들어져 겹쳤다 → 다른 학생이 열림)
+const newStuId = () => { let id; do { id = 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); } while (STU.list.some(x => x.id === id)); return id; };
+{ const seen = new Set(); let fixed = 0;
+  for (const x of STU.list) { if (!x.id || seen.has(x.id)) { if (STU.cur === x.id) STU.cur = ''; x.id = newStuId(); fixed++; } seen.add(x.id); }
+  if (fixed) stuSave(); }
 const curStu = () => STU.list.find(x => x.id === STU.cur);
 const save = () => {
   try { localStorage.setItem('jb-state', JSON.stringify(snap())); } catch (e) {}
@@ -1257,7 +1262,7 @@ $('stsave').addEventListener('click', () => {
   const c = curStu();
   if (c) { c.name = nm; stuSave(); stuList(); stuMsg(`이름을 ${nm}(으)로 바꿨어요.`); return; }
   if (STU.list.some(x => x.name === nm)) { stuMsg(`${nm} 학생이 이미 있어요. 목록에서 고르거나 다른 이름을 쓰세요.`); return; }
-  const id = 's' + Date.now().toString(36);
+  const id = newStuId();
   STU.list.push({id, name: nm, data: snap(), at: Date.now()}); STU.cur = id; stuSave(); stuList();
   stuMsg(`${nm} 학생으로 저장했어요. 이제 고치는 내용은 자동으로 저장돼요.`);
 });
@@ -1288,8 +1293,8 @@ $('stimp').addEventListener('change', async e => {
     let add = 0, upd = 0;
     for (const x of j.list) {
       if (!x || typeof x.name !== 'string' || !x.data || !x.id) continue;
-      const o = STU.list.find(y => y.id === x.id);
-      if (!o) { STU.list.push({id: String(x.id), name: x.name.slice(0, 40), data: x.data, at: +x.at || Date.now()}); add++; }
+      const o = STU.list.find(y => y.id === x.id && y.name === x.name.slice(0, 40));
+      if (!o) { STU.list.push({id: STU.list.some(y => y.id === String(x.id)) ? newStuId() : String(x.id), name: x.name.slice(0, 40), data: x.data, at: +x.at || Date.now()}); add++; }
       else if ((+x.at || 0) > (o.at || 0)) { Object.assign(o, {name: x.name.slice(0, 40), data: x.data, at: +x.at}); upd++; }
     }
     stuSave(); stuList(); stuMsg(`가져왔어요: 새 학생 ${add}명, 더 최근 저장으로 바뀐 학생 ${upd}명.`);
@@ -1414,7 +1419,7 @@ function importStu(p) {
   const base = upd && c.data ? c.data : BLANK();
   const data = Object.assign({}, base, {mode: 5, im: 's', type: subj.length ? '교과' : '정시', subj: subj.length ? subj : base.subj, js: Object.keys(js).length ? js : (base.js || {})});
   if (upd) { c.data = data; c.at = Date.now(); }
-  else { c = {id: 's' + Date.now().toString(36), name: nm, data, at: Date.now()}; STU.list.push(c); }
+  else { c = {id: newStuId(), name: nm, data, at: Date.now()}; STU.list.push(c); }
   STU.cur = c.id; stuSave();
   return {nm, upd, ns: subj.length, mj: Object.keys(js).length > 0};
 }
