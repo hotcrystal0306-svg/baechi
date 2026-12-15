@@ -210,6 +210,18 @@ svg .lab:hover{fill:var(--pen);text-decoration:underline}
 .cols p,.cols li{margin:0 0 6px;line-height:1.65}
 .cols ul{padding-left:1.1em;margin:0}
 
+.inbox{display:none}
+.stu-in .inbox{display:block;margin:14px 0 8px;padding:14px;border:1px solid var(--line);border-radius:10px}
+.stu-in .main,.stu-in .about,.stu-in #tgrp,.stu-in #sat,.stu-in #stuw,.stu-in #susi2,.stu-in #susi1,.stu-in #gr,.stu-in #big,.stu-in #gerr,.stu-in .priv{display:none!important}
+.stu-in .app{display:block;max-width:640px}
+.stu-in .side{position:static;max-height:none;overflow:visible;border-right:0}
+.stu-in #jin{display:block!important;margin-top:16px}
+.stu-in #jin::before{content:'모의고사 백분위 (선택)';display:block;font-weight:700;margin-bottom:6px}
+.inbox .inl{display:block;font-weight:700;margin-top:8px}
+.inbox input{display:block;width:100%;box-sizing:border-box;font:inherit;font-weight:400;padding:10px;border:1px solid var(--line);border-radius:8px;margin-top:6px}
+.inbox .r{display:flex;gap:8px;margin-top:8px}
+.inbox .r .btn{flex:1;padding:12px}
+#insendb{width:100%;padding:13px}
 @media(max-width:960px){
   .app{grid-template-columns:minmax(0,1fr)}
   .side{position:static;max-height:none;overflow:visible;border-right:0;border-bottom:1px solid var(--line);padding:0 16px}
@@ -257,7 +269,13 @@ svg .lab:hover{fill:var(--pen);text-decoration:underline}
 <div class="app">
 <aside class="side" id="panel" aria-label="설정">
 
-  <section class="grp">
+  <section class="inbox" id="inhead">
+    <h2 class="gh">선생님께 내신 성적 보내기</h2>
+    <p class="hint">성적표를 보면서 학기별 과목 등급(5등급제)과 학점을 넣고, 맨 아래 버튼을 누르세요. 성적은 어디에도 올라가지 않고, 만들어진 링크를 선생님께 보내야만 전달돼요.</p>
+    <label class="inl">이름<input id="inname" autocomplete="name" maxlength="20" placeholder="예: 홍길동"></label>
+  </section>
+
+  <section class="grp" id="tgrp">
     <h2 class="gh">전형</h2>
     <div class="seg full" role="group" aria-label="전형 유형"><button type="button" id="tK" aria-pressed="true">학생부교과</button><button type="button" id="tJ" aria-pressed="false">학생부종합</button><button type="button" id="tS" aria-pressed="false">정시</button></div>
   </section>
@@ -280,6 +298,15 @@ svg .lab:hover{fill:var(--pen);text-decoration:underline}
     <div class="big" id="big">–<small id="bigsub">9등급 환산</small></div>
   </section>
 
+  <section class="inbox" id="insend">
+    <button type="button" class="btn pri" id="insendb">선생님께 보낼 링크 만들기</button>
+    <p class="msg" id="inmsg"></p>
+    <div id="inout" hidden>
+      <input id="inlink" readonly aria-label="보낼 링크">
+      <div class="r"><button type="button" class="btn pri" id="inshare">카톡으로 보내기</button><button type="button" class="btn" id="incopy">링크 복사</button></div>
+    </div>
+  </section>
+
   <details class="grp" id="sat">
     <summary><div><h2 class="gh">수능최저</h2><span class="opt">선택</span></div></summary>
     <div class="satg"><label>국어<input id="s_k" inputmode="numeric" maxlength="1"></label><label>수학<input id="s_m" inputmode="numeric" maxlength="1"></label><label>영어<input id="s_e" inputmode="numeric" maxlength="1"></label><label>통합사회<input id="s_t1" inputmode="numeric" maxlength="1"></label><label>통합과학<input id="s_t2" inputmode="numeric" maxlength="1"></label><label>한국사<input id="s_h" inputmode="numeric" maxlength="1"></label></div>
@@ -293,6 +320,7 @@ svg .lab:hover{fill:var(--pen);text-decoration:underline}
       <div class="r"><input id="stname" placeholder="학생 이름" aria-label="학생 이름" autocomplete="off"><button type="button" class="btn pri" id="stsave">저장</button></div>
       <div class="links"><button type="button" id="stnew">새 학생</button><button type="button" id="stdel">삭제</button><button type="button" id="stexp">내보내기</button><button type="button" id="stimpb">가져오기</button><input type="file" id="stimp" accept=".json,application/json" hidden></div>
       <p class="msg" id="stmsg">이 브라우저에만 저장됩니다. 다른 기기로 옮길 땐 내보내기를 쓰세요.</p>
+      <p class="msg"><a href="qr_in.png" target="_blank" rel="noopener">학생 성적 받기 QR</a> · 학생이 QR로 성적을 넣어 링크를 보내면, 그 링크를 이 컴퓨터에서 누르기만 하면 학생으로 저장돼요.</p>
     </div>
   </details>
 </aside>
@@ -1294,11 +1322,73 @@ function applyHash(h) {
   $('sjw').innerHTML = '';
   return true;
 }
-if (window.google && google.script && google.script.url) google.script.url.getLocation(l => { if (applyHash(l.hash)) render(); });
-else applyHash(location.hash);
+// ---- 학생이 휴대폰으로 넣어 보낸 성적: ?in 화면에서 만든 #st=… 링크 (이름·과목 등급, 서버에 안 올라감)
+const b64e = o => btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const b64d = t => JSON.parse(decodeURIComponent(escape(atob(t.replace(/-/g, '+').replace(/_/g, '/')))));
+const STUIN = new URLSearchParams(location.search).has('in');
+if (STUIN) {
+  document.body.classList.add('stu-in');
+  st.type = '교과'; st.im = 's'; st.mode = 5;
+  try { $('inname').value = localStorage.getItem('jb-inname') || ''; } catch (e) {}
+  $('inname').addEventListener('input', e => { try { localStorage.setItem('jb-inname', e.target.value); } catch (er) {} });
+  const inmsg = t => { $('inmsg').textContent = t; };
+  const copyLink = async () => {
+    const el = $('inlink');
+    try { await navigator.clipboard.writeText(el.value); inmsg('링크를 복사했어요. 카톡 선생님 대화방에 붙여 넣어 보내세요.'); }
+    catch (e) { el.focus(); el.select(); inmsg('링크가 선택됐어요. 길게 눌러 복사한 뒤 선생님께 보내세요.'); }
+  };
+  $('insendb').addEventListener('click', () => {
+    const nm = $('inname').value.trim();
+    if (!nm) { inmsg('맨 위에 이름을 먼저 써 주세요.'); $('inname').focus(); return; }
+    const s = st.subj.filter(r => r.v != null && r.n).map(r => [r.sem, r.g, String(r.n).slice(0, 30), r.c, r.v]);
+    const js = {}; for (const k of ['k','m','t1','t2','e']) if (st.js[k] != null) js[k] = st.js[k];
+    if (!s.length && !Object.keys(js).length) { inmsg('과목 등급을 하나 이상 넣어 주세요.'); return; }
+    $('inlink').value = location.origin + location.pathname + '#st=' + b64e({v: 1, n: nm.slice(0, 20), s, js});
+    $('inout').hidden = false;
+    inmsg(`성적을 담았어요 (${s.length}과목${Object.keys(js).length ? ' · 모의고사' : ''}). 아래 '카톡으로 보내기'를 누르거나 링크를 복사해서 선생님께 보내세요. 성적을 고쳤다면 이 버튼을 다시 누르세요.`);
+    $('inout').scrollIntoView({block: 'nearest'});
+  });
+  $('inshare').addEventListener('click', async () => {
+    const url = $('inlink').value;
+    if (navigator.share) {
+      try { await navigator.share({title: '내신 성적', text: `${$('inname').value.trim()} 내신 성적`, url}); return; }
+      catch (e) { if (e.name === 'AbortError') return; }
+    }
+    copyLink();
+  });
+  $('incopy').addEventListener('click', copyLink);
+}
+function applyStu(h) {
+  const m = /(?:^|[#&])st=([A-Za-z0-9_-]+)/.exec(h || ''); if (!m) return false;
+  let p; try { p = b64d(m[1]); } catch (e) { return false; }
+  if (!p || p.v !== 1 || typeof p.n !== 'string') return false;
+  const ok = (v, lo, hi) => typeof v === 'number' && v >= lo && v <= hi;
+  const semOK = new Set(SEMS.map(x => x[0]));
+  const subj = (Array.isArray(p.s) ? p.s : [])
+    .filter(r => Array.isArray(r) && semOK.has(r[0]) && GNAME[r[1]] && r[2] && ok(r[3], 1, 10) && ok(r[4], 1, 5))
+    .map(r => ({sem: r[0], g: r[1], n: String(r[2]).slice(0, 30), c: r[3], v: r[4]}));
+  const js = {};
+  if (p.js && typeof p.js === 'object') {
+    for (const k of ['k','m','t1','t2']) if (ok(p.js[k], 0, 100)) js[k] = p.js[k];
+    if (ok(p.js.e, 1, 9)) js.e = p.js.e;
+  }
+  if (!subj.length && !Object.keys(js).length) return false;
+  const nm = p.n.trim().slice(0, 20) || '이름 없음';
+  let c = STU.list.find(x => x.name === nm); const upd = !!c;
+  const base = upd && c.data ? c.data : BLANK();
+  const data = Object.assign({}, base, {mode: 5, im: 's', type: subj.length ? '교과' : '정시', subj: subj.length ? subj : base.subj, js: Object.keys(js).length ? js : (base.js || {})});
+  if (upd) { c.data = data; c.at = Date.now(); }
+  else { c = {id: 's' + Date.now().toString(36), name: nm, data, at: Date.now()}; STU.list.push(c); }
+  STU.cur = c.id; stuSave(); stuApply(c.data); stuList(); $('stuw').open = true;
+  stuMsg(`${nm} 학생이 보낸 성적을 ${upd ? '받아서 원래 저장을 바꿨어요' : '새 학생으로 저장했어요'} (${subj.length}과목${Object.keys(js).length ? ' · 모의고사' : ''}).`);
+  try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+  return true;
+}
+if (window.google && google.script && google.script.url) google.script.url.getLocation(l => { if (applyStu(l.hash) || applyHash(l.hash)) render(); });
+else if (!STUIN && !applyStu(location.hash)) applyHash(location.hash);
 
 syncInputs();
-load().catch(err => { $('load').textContent = '자료를 불러오지 못했습니다. 새로고침해 보세요. (' + err.message + ')'; });
+if (!STUIN) load().catch(err => { $('load').textContent = '자료를 불러오지 못했습니다. 새로고침해 보세요. (' + err.message + ')'; });
 }
 </script>
 <div id="report" aria-hidden="true"></div>
