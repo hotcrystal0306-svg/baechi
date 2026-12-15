@@ -321,7 +321,7 @@ svg .lab:hover{fill:var(--pen);text-decoration:underline}
       <div class="links"><button type="button" id="stnew">새 학생</button><button type="button" id="stdel">삭제</button><button type="button" id="stexp">내보내기</button><button type="button" id="stimpb">가져오기</button><input type="file" id="stimp" accept=".json,application/json" hidden></div>
       <p class="msg" id="stmsg">이 브라우저에만 저장됩니다. 다른 기기로 옮길 땐 내보내기를 쓰세요.</p>
       <div class="links"><button type="button" id="stpull">받은 성적 가져오기</button><a href="qr_in.png" target="_blank" rel="noopener">학생 성적 받기 QR</a></div>
-      <p class="msg" id="stpullmsg">학생이 QR로 성적을 넣어 보내면 OMR 시트에 모이고, 이 화면을 열 때 자동으로 학생 목록에 들어와요.</p>
+      <p class="msg" id="stpullmsg">학생이 QR로 성적을 넣어 보내면 구글 시트 「배치표 학생 성적 제출」에 모이고, 이 화면을 열 때 자동으로 학생 목록에 들어와요.</p>
     </div>
   </details>
 </aside>
@@ -1347,7 +1347,7 @@ if (STUIN) {
     const p = {v: 1, n: nm.slice(0, 20), s, js};
     const b = $('insendb'); b.disabled = true; inmsg('보내는 중…');
     try {
-      const r = await omrPost({action: 'baechiSubmit', ...p});
+      const r = await omrPost({action: 'submit', ...p});
       $('inout').hidden = true;
       inmsg(`선생님께 보냈어요 ✓ (${s.length}과목${Object.keys(js).length ? ' · 모의고사' : ''}). 성적을 고쳤다면 다시 보내면 돼요. 마지막에 보낸 성적이 쓰여요.`);
       b.disabled = false; return;
@@ -1399,32 +1399,34 @@ function importStu(p) {
   STU.cur = c.id; stuSave();
   return {nm, upd, ns: subj.length, mj: Object.keys(js).length > 0};
 }
-// OMR 웹앱(구글 시트)과 주고받기. 학생 제출은 비밀번호 없음, 가져오기는 OMR 선생님 비밀번호
-const OMR_URL = 'https://script.google.com/macros/s/AKfycbxzMf2VKnbBOQezycw9jXst8uSxNOWgZBOdMiOIi_sDrHyXbcZ68HSJaC9jJa9ZbjPs/exec';
+// 구글 시트 「배치표 학생 성적 제출」(성적제출_웹앱/Code.gs)과 주고받기. 학생 제출은 비밀번호 없음, 가져오기는 그 시트 '설정' B1 비밀번호
+const SUBMIT_URL = '';   // 시트의 Apps Script 를 웹앱으로 배포한 주소(…/exec). 비어 있으면 학생은 카톡 링크로 보낸다
 async function omrPost(body) {
-  const r = await fetch(OMR_URL, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify(body)});
+  if (!SUBMIT_URL) throw new Error('아직 성적 제출 시트가 연결되지 않았어요');
+  const r = await fetch(SUBMIT_URL, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify(body)});
   const j = await r.json();
   if (!j.ok) throw new Error(j.error || '실패');
   return j.data;
 }
 async function stuPull(quiet) {
   const say = t => { $('stpullmsg').textContent = t; };
-  let pw = ''; try { pw = localStorage.getItem('jb-omrpw') || ''; } catch (e) {}
+  if (!SUBMIT_URL) { if (!quiet) say('아직 성적 제출 시트가 연결되지 않았어요.'); return; }
+  let pw = ''; try { pw = localStorage.getItem('jb-subpw') || ''; } catch (e) {}
   if (!pw) {
     if (quiet) return;
-    pw = (prompt('OMR 선생님 비밀번호를 넣어 주세요. (한 번만 넣으면 이 컴퓨터가 기억해요)') || '').trim();
+    pw = (prompt("성적 제출 시트의 비밀번호('설정' 시트 B1)를 넣어 주세요. 한 번만 넣으면 이 컴퓨터가 기억해요.") || '').trim();
     if (!pw) return;
   }
   const after = +(localStorage.getItem('jb-pullid') || 0);
   if (!quiet) say('받은 성적을 가져오는 중…');
   let d;
-  try { d = await omrPost({action: 'baechiList', pw, after}); }
+  try { d = await omrPost({action: 'list', pw, after}); }
   catch (e) {
-    if (/비밀번호/.test(e.message)) { try { localStorage.removeItem('jb-omrpw'); } catch (er) {} }
+    if (/비밀번호/.test(e.message)) { try { localStorage.removeItem('jb-subpw'); } catch (er) {} }
     if (!quiet || /비밀번호/.test(e.message)) say('가져오지 못했어요: ' + e.message);
     return;
   }
-  try { localStorage.setItem('jb-omrpw', pw); } catch (e) {}
+  try { localStorage.setItem('jb-subpw', pw); } catch (e) {}
   const keep = STU.cur, got = [];
   let top = after;
   for (const x of d.rows || []) { const r = importStu(x.p); if (r) got.push(r.nm); top = Math.max(top, x.id); }
